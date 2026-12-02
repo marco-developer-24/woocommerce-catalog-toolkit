@@ -1,7 +1,6 @@
 """NiceGUI interface for preparing WooCommerce catalog imports."""
 
 from nicegui import ui
-from decimal import Decimal, InvalidOperation
 
 from src.application.provider_setup import (
     confirm_provider_setup,
@@ -23,7 +22,9 @@ from src.ui.selection_session import (
     clear_provider_selection_state,
     update_category_destination,
 )
-from src.operations.common import BLOCKED, EXCLUDED, READY, REVIEW
+from src.operations.common import (
+    BLOCKED, EXCLUDED, READY, REVIEW, parse_non_negative_decimal,
+)
 
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -1040,19 +1041,9 @@ def build_ui():
                                         other_products.append((product, item))
     
                                 def supplier_price_value(pair):
-                                    raw = str(pair[0]["row"].get(mapping["price"], "") or "")
-                                    normalized = raw.strip().replace(" ", "")
-                                    if not normalized:
-                                        return None
-                                    if "," in normalized and "." in normalized:
-                                        normalized = normalized.replace(".", "").replace(",", ".")
-                                    elif "," in normalized:
-                                        normalized = normalized.replace(",", ".")
-                                    try:
-                                        amount = Decimal(normalized)
-                                    except (InvalidOperation, ValueError):
-                                        return None
-                                    return amount if amount.is_finite() else None
+                                    return parse_non_negative_decimal(
+                                        pair[0]["row"].get(mapping["price"], "")
+                                    )
 
                                 def sort_products(products):
                                     sort_mode = state["selection_sort"]
@@ -1295,18 +1286,12 @@ def build_ui():
 
 
 def format_catalog_price(value: str) -> str:
-    """Format supplier prices as Argentine pesos for the selection UI."""
-    raw = str(value or "").strip().replace(" ", "")
+    """Format supplier prices using the shared catalog decimal parser."""
+    raw = str(value or "").strip()
     if not raw:
         return "Sin precio"
-    normalized = raw
-    if "," in normalized and "." in normalized:
-        normalized = normalized.replace(".", "").replace(",", ".")
-    elif "," in normalized:
-        normalized = normalized.replace(",", ".")
-    try:
-        amount = Decimal(normalized)
-    except (InvalidOperation, ValueError):
+    amount = parse_non_negative_decimal(value)
+    if amount is None:
         return f"$ {raw}"
     localized = f"{amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return f"$ {localized}"
