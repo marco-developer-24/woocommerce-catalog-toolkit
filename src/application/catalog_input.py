@@ -19,7 +19,13 @@ def _read_csv(file_bytes, delimiter, row_limit=None):
     if not isinstance(delimiter, str) or len(delimiter) != 1:
         raise ValueError("Delimiter must be exactly one character.")
 
-    text = file_bytes.decode("utf-8-sig").lstrip("\ufeff")
+    try:
+        text = file_bytes.decode("utf-8-sig").lstrip("\ufeff")
+    except UnicodeDecodeError as error:
+        raise ValueError(
+            "El archivo debe estar codificado en UTF-8 (con o sin BOM). "
+            "Guardalo como UTF-8 y volvé a cargarlo."
+        ) from error
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
     raw_headers = next(reader, None)
     if not raw_headers:
