@@ -16,6 +16,8 @@ def _read_csv(file_bytes, delimiter, row_limit=None):
     """Validate CSV rows while optionally retaining only the requested preview."""
     if not isinstance(file_bytes, bytes):
         raise TypeError("file_bytes must be bytes.")
+    if not isinstance(delimiter, str) or len(delimiter) != 1:
+        raise ValueError("Delimiter must be exactly one character.")
 
     text = file_bytes.decode("utf-8-sig").lstrip("\ufeff")
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
