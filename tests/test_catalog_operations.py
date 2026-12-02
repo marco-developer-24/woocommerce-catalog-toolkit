@@ -16,7 +16,7 @@ class AddProductsOperationTests(unittest.TestCase):
         ]
         catalog = [{"SKU": "OLD-1"}]
         result = prepare_add_products(supplier, catalog)
-        self.assertEqual([x["status"] for x in result[READY]], [READY])
+        self.assertEqual([x["status"] for x in result[READY]], [READY, READY])
         self.assertEqual(result[READY][0]["changes"], {
             "SKU": "NEW-1", "Name": "New item", "Regular price": "125.5",
             "Published": "-1", "Type": "simple",
@@ -92,7 +92,7 @@ class UpdatePriceStockOperationTests(unittest.TestCase):
 
     def test_invalid_price_is_reviewed_but_valid_stock_can_be_prepared(self):
         result = prepare_price_stock_updates(
-            [{"SKU": "A-1", "Regular price": "12,50", "Stock": "3"}],
+            [{"SKU": "A-1", "Regular price": "12,50,00", "Stock": "3"}],
             [{"SKU": "A-1", "Manage stock?": "yes"}],
         )
         self.assertEqual(len(result[REVIEW]), 1)
