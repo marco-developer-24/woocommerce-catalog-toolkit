@@ -91,6 +91,25 @@ class CatalogPreparationTests(unittest.TestCase):
         self.assertEqual([item["sku"] for item in result["add_products"][BLOCKED]], ["BAD"])
         self.assertEqual(result["selection_state"][2], NOT_SELECTED)
 
+    def test_selected_product_without_category_has_actionable_reason(self):
+        rows = [{"SKU": "NEW", "Name": "New product", "Regular price": "100", "Category": "", "Stock": "5"}]
+        result = self.prepare(rows=rows, state={2: SELECTED})
+        item = result["selection"]["items"][0]
+        self.assertEqual(item["reason_code"], "MISSING_CATEGORY")
+        self.assertIn("no supplier category", item["reason"])
+        self.assertEqual(result["export_rows"], [])
+
+    def test_conflicting_normalized_category_mappings_are_rejected(self):
+        config = {
+            **self.config,
+            "category_mappings": {
+                "Accessories": "Hardware > Accessories",
+                " accessories ": "Components > Accessories",
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "Conflicting confirmed destinations"):
+            self.prepare(config=config)
+
     def test_does_not_mutate_input_rows_or_selection_state(self):
         original_rows = [dict(row) for row in self.supplier_rows]
         state = {2: SELECTED}
