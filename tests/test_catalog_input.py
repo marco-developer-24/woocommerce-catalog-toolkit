@@ -40,6 +40,26 @@ class TestReadCsvPreview(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one character"):
             read_csv_preview(b"sku,name\\n1,Keyboard\\n", None)
 
+    def test_rejects_invalid_utf8_with_actionable_message(self):
+        content = b"sku,name\\n1,Caf\\xe9\\n"
+
+        with self.assertRaisesRegex(ValueError, "UTF-8"):
+            read_csv_preview(content, ",")
+
+    def test_rejects_windows_1252_input_instead_of_silent_fallback(self):
+        content = "sku,name\\n1,Café\\n".encode("cp1252")
+
+        with self.assertRaisesRegex(ValueError, "UTF-8"):
+            read_csv_preview(content, ",")
+
+    def test_accepts_utf8_bom_input(self):
+        content = "\\ufeffsku,name\\n1,Café\\n".encode("utf-8")
+
+        headers, rows = read_csv_rows(content, ",")
+
+        self.assertEqual(headers, ["sku", "name"])
+        self.assertEqual(rows[0]["name"], "Café")
+
     def test_reads_utf8_csv(self):
         content = "sku,name\n1,Teclado\n".encode("utf-8")
 
