@@ -72,6 +72,7 @@ The interface runs locally in a browser. The optional UI dependencies are separa
 ### Supplier CSV
 
 - UTF-8 or UTF-8 with BOM.
+- Other encodings (for example Windows-1252 / ANSI) are rejected with an actionable error; the application does not guess encodings or silently replace characters. Save the source file as UTF-8 and upload it again.
 - Maximum upload size: 50 MB.
 - The application inspects the delimiter and suggests a supplier profile and column mappings.
 - Review the suggested SKU, product name, category, price, and optional stock columns before confirming.
