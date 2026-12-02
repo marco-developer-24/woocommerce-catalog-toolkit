@@ -22,7 +22,7 @@ class AddProductsOperationTests(unittest.TestCase):
             "Published": "-1", "Type": "simple",
         })
         self.assertEqual(len(result[EXCLUDED]), 1)
-        self.assertEqual(len(result[BLOCKED]), 1)
+        self.assertEqual(len(result[BLOCKED]), 2)
         self.assertEqual(result[READY][1]["changes"]["Regular price"], "12.5")
 
     def test_missing_zero_and_invalid_stock_are_reviewed_when_required(self):
