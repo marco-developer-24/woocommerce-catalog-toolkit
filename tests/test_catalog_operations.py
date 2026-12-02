@@ -11,7 +11,8 @@ class AddProductsOperationTests(unittest.TestCase):
             {"SKU": "NEW-1", "Name": "New item", "Regular price": "125.50"},
             {"SKU": "OLD-1", "Name": "Existing", "Regular price": "50"},
             {"SKU": "", "Name": "No SKU", "Regular price": "10"},
-            {"SKU": "BAD-1", "Name": "Bad price", "Regular price": "12,50"},
+            {"SKU": "LOCAL-1", "Name": "Localized price", "Regular price": "12,50"},
+            {"SKU": "BAD-1", "Name": "Bad price", "Regular price": "12,50,00"},
         ]
         catalog = [{"SKU": "OLD-1"}]
         result = prepare_add_products(supplier, catalog)
@@ -21,7 +22,8 @@ class AddProductsOperationTests(unittest.TestCase):
             "Published": "-1", "Type": "simple",
         })
         self.assertEqual(len(result[EXCLUDED]), 1)
-        self.assertEqual(len(result[BLOCKED]), 2)
+        self.assertEqual(len(result[BLOCKED]), 1)
+        self.assertEqual(result[READY][1]["changes"]["Regular price"], "12.5")
 
     def test_missing_zero_and_invalid_stock_are_reviewed_when_required(self):
         supplier = [
