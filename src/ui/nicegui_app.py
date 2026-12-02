@@ -298,7 +298,8 @@ def build_ui():
                     provider_status.classes(
                         replace="text-sm text-green-700 font-semibold"
                     )
-                    with provider_details:                        with ui.row().classes("w-full flex-wrap gap-6"):
+                    with provider_details:
+                        with ui.row().classes("w-full flex-wrap gap-6"):
                             values = (
                                 ("ARCHIVO", inspection["filename"]),
                                 ("FILAS", f'{len(inspection["rows"]):,}'),
@@ -597,7 +598,8 @@ def build_ui():
             category_selection_area.clear()
             state["selection_result"] = None
             provider = state["provider"]
-            if provider is None:                ui.notify("Primero confirmá el mapeo del proveedor.", type="warning")
+            if provider is None:
+                ui.notify("Primero confirmá el mapeo del proveedor.", type="warning")
                 return
 
             if state["store_mode"] not in ("reference", "without_reference"):
@@ -920,7 +922,8 @@ def build_ui():
                     for key, category in categories:
                         category_products = products_by_category[key]
                         category_items = {
-                            item["row_number"]: item                            for item in result["selection"]["items"]
+                            item["row_number"]: item
+                            for item in result["selection"]["items"]
                         }
                         suggestion = suggestions.get(key, {
                             "status": "unmatched",
