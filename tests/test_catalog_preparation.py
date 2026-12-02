@@ -86,7 +86,7 @@ class CatalogPreparationTests(unittest.TestCase):
         self.assertEqual(result["export_rows"], [])
 
     def test_invalid_supplier_price_is_blocked(self):
-        rows = [{"SKU": "BAD", "Name": "Bad price", "Regular price": "12,50", "Category": "Accessories", "Stock": "5"}]
+        rows = [{"SKU": "BAD", "Name": "Bad price", "Regular price": "12,50,00", "Category": "Accessories", "Stock": "5"}]
         result = self.prepare(rows=rows, state={2: SELECTED})
         self.assertEqual([item["sku"] for item in result["add_products"][BLOCKED]], ["BAD"])
         self.assertEqual(result["selection_state"][2], NOT_SELECTED)
