@@ -19,7 +19,7 @@ def parse_non_negative_decimal(value):
     if not text:
         return None
 
-    text = text.replace(" ", "").replace("\\u00a0", "")
+    text = text.replace(" ", "").replace("\u00a0", "")
     if "," in text and "." in text:
         decimal_separator = "," if text.rfind(",") > text.rfind(".") else "."
         thousands_separator = "." if decimal_separator == "," else ","
