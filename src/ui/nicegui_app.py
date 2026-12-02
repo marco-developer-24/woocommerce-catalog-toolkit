@@ -1262,7 +1262,8 @@ def build_ui():
                 ).props("color=primary").classes("catalog-primary-action")
 
         with ui.column() as export_panel:
-            with ui.card().classes("w-full p-6 gap-4"):                ui.label("4. Revisión y exportación").classes(
+            with ui.card().classes("w-full p-6 gap-4"):
+                ui.label("4. Revisión y exportación").classes(
                     "text-xl font-semibold text-slate-900"
                 )
                 ui.label(
