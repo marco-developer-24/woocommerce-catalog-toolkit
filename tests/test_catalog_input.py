@@ -28,6 +28,18 @@ class TestDetectDelimiter(unittest.TestCase):
 
 
 class TestReadCsvPreview(unittest.TestCase):
+    def test_rejects_empty_delimiter(self):
+        with self.assertRaisesRegex(ValueError, "exactly one character"):
+            read_csv_preview(b"sku,name\\n1,Keyboard\\n", "")
+
+    def test_rejects_multi_character_delimiter(self):
+        with self.assertRaisesRegex(ValueError, "exactly one character"):
+            read_csv_preview(b"sku||name\\n1||Keyboard\\n", "||")
+
+    def test_rejects_non_string_delimiter(self):
+        with self.assertRaisesRegex(ValueError, "exactly one character"):
+            read_csv_preview(b"sku,name\\n1,Keyboard\\n", None)
+
     def test_reads_utf8_csv(self):
         content = "sku,name\n1,Teclado\n".encode("utf-8")
 
