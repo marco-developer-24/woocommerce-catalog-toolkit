@@ -110,8 +110,15 @@ def prepare_catalog(
     normalized_destinations = {}
     for category, destination in category_mappings.items():
         key = normalize_category(category)
-        if key and isinstance(destination, str) and destination.strip():
-            normalized_destinations[key] = destination.strip()
+        if not key or not isinstance(destination, str) or not destination.strip():
+            continue
+        normalized_destination = destination.strip()
+        previous = normalized_destinations.get(key)
+        if previous is not None and previous != normalized_destination:
+            raise ValueError(
+                f"Conflicting confirmed destinations for supplier category {category!r}."
+            )
+        normalized_destinations[key] = normalized_destination
 
     exportable_row_numbers = get_exportable_row_numbers(
         initialized_state,
@@ -141,18 +148,32 @@ def prepare_catalog(
         operation_item = operation_items_by_row.get(row_number)
         status = operation_item["status"] if operation_item else BLOCKED
         category = row.get(category_column, "")
+        is_selected = initialized_state[row_number] == SELECTED
+        category_key = normalize_category(category)
+        has_destination = bool(category_key and category_key in normalized_destinations)
+        reason_code = (
+            "MISSING_CATEGORY" if is_selected and not category_key
+            else "UNMAPPED_CATEGORY" if is_selected and not has_destination
+            else "SELECTED" if is_selected
+            else "NOT_SELECTED" if status == READY
+            else status
+        )
+        reason = (
+            "Selected product has no supplier category; assign a category before export."
+            if reason_code == "MISSING_CATEGORY"
+            else "Selected product has no confirmed WooCommerce category destination."
+            if reason_code == "UNMAPPED_CATEGORY"
+            else operation_item["reason"] if operation_item
+            else "No technical classification available."
+        )
         selection_items.append({
             "row_number": row_number,
             "row": dict(row),
             "category": category,
             "status": initialized_state[row_number],
             "technical_status": status,
-            "reason_code": (
-                "SELECTED" if initialized_state[row_number] == SELECTED
-                else "NOT_SELECTED" if status == READY
-                else status
-            ),
-            "reason": operation_item["reason"] if operation_item else "No technical classification available.",
+            "reason_code": reason_code,
+            "reason": reason,
         })
 
     selected_count = sum(
