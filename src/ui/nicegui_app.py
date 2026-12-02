@@ -50,6 +50,7 @@ def build_ui():
         "selection_category_mappings": {},
         "selection_state": {},
         "selection_confirmations": {},
+        "selection_sort": "price_asc",
     }
     provider_selectors = {}
     store_selectors = {}
@@ -297,8 +298,7 @@ def build_ui():
                     provider_status.classes(
                         replace="text-sm text-green-700 font-semibold"
                     )
-                    with provider_details:
-                        with ui.row().classes("w-full flex-wrap gap-6"):
+                    with provider_details:                        with ui.row().classes("w-full flex-wrap gap-6"):
                             values = (
                                 ("ARCHIVO", inspection["filename"]),
                                 ("FILAS", f'{len(inspection["rows"]):,}'),
@@ -597,8 +597,7 @@ def build_ui():
             category_selection_area.clear()
             state["selection_result"] = None
             provider = state["provider"]
-            if provider is None:
-                ui.notify("Primero confirmá el mapeo del proveedor.", type="warning")
+            if provider is None:                ui.notify("Primero confirmá el mapeo del proveedor.", type="warning")
                 return
 
             if state["store_mode"] not in ("reference", "without_reference"):
@@ -872,13 +871,37 @@ def build_ui():
                             )
 
                 ui.label(
-                    "Buscá por nombre o SKU. El precio se muestra en cada producto. "
-                    "Abrí una categoría para revisar sus artículos y configurar el destino."
+                    "El precio del proveedor es la referencia comercial. Ordená y filtrá "
+                    "el catálogo sin modificar la selección de productos."
                 ).classes("text-sm text-slate-600")
-                category_filter = ui.input(
-                    label="Buscar productos o categorías",
-                    placeholder="Nombre del producto o SKU…",
-                ).props("clearable").classes("w-full")
+                with ui.row().classes("w-full items-end gap-3 flex-wrap"):
+                    category_filter = ui.input(
+                        label="Buscar productos o categorías",
+                        placeholder="Nombre del producto o SKU…",
+                    ).props("clearable").classes("flex-grow min-w-64")
+                    selection_sort = ui.select(
+                        options={
+                            "price_asc": "Precio proveedor: menor a mayor",
+                            "price_desc": "Precio proveedor: mayor a menor",
+                            "name_asc": "Nombre: A → Z",
+                            "name_desc": "Nombre: Z → A",
+                            "sku_asc": "SKU: A → Z",
+                            "sku_desc": "SKU: Z → A",
+                        },
+                        value=state["selection_sort"],
+                        label="Ordenar por",
+                    ).classes("w-full sm:w-72")
+                    selection_status = ui.select(
+                        options={
+                            "all": "Todos los estados",
+                            READY: "Elegibles",
+                            REVIEW: "En revisión",
+                            BLOCKED: "Bloqueados",
+                            EXCLUDED: "Ya existentes",
+                        },
+                        value="all",
+                        label="Filtrar estado",
+                    ).classes("w-full sm:w-52")
 
                 if not destinations:
                     ui.label(
@@ -892,13 +915,12 @@ def build_ui():
                 category_product_rows = {}
                 category_count_labels = {}
                 with ui.element("div").classes(
-                    "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 w-full"
+                    "grid grid-cols-1 gap-3 w-full"
                 ):
                     for key, category in categories:
                         category_products = products_by_category[key]
                         category_items = {
-                            item["row_number"]: item
-                            for item in result["selection"]["items"]
+                            item["row_number"]: item                            for item in result["selection"]["items"]
                         }
                         suggestion = suggestions.get(key, {
                             "status": "unmatched",
@@ -1014,23 +1036,54 @@ def build_ui():
                                     else:
                                         other_products.append((product, item))
     
-                                def price_sort_value(pair):
+                                def supplier_price_value(pair):
                                     raw = str(pair[0]["row"].get(mapping["price"], "") or "")
                                     normalized = raw.strip().replace(" ", "")
+                                    if not normalized:
+                                        return None
                                     if "," in normalized and "." in normalized:
                                         normalized = normalized.replace(".", "").replace(",", ".")
                                     elif "," in normalized:
                                         normalized = normalized.replace(",", ".")
                                     try:
-                                        return (0, Decimal(normalized))
+                                        amount = Decimal(normalized)
                                     except (InvalidOperation, ValueError):
-                                        return (1, Decimal("0"))
-    
-                                eligible_products.sort(key=price_sort_value)
+                                        return None
+                                    return amount if amount.is_finite() else None
+
+                                def sort_products(products):
+                                    sort_mode = state["selection_sort"]
+                                    if sort_mode.startswith("price_"):
+                                        priced = [pair for pair in products if supplier_price_value(pair) is not None]
+                                        unpriced = [pair for pair in products if supplier_price_value(pair) is None]
+                                        priced.sort(
+                                            key=supplier_price_value,
+                                            reverse=sort_mode == "price_desc",
+                                        )
+                                        return priced + unpriced
+                                    if sort_mode.startswith("name_"):
+                                        key_function = lambda pair: str(
+                                            pair[0]["row"].get(mapping["name"], "") or ""
+                                        ).casefold()
+                                    else:
+                                        key_function = lambda pair: str(
+                                            pair[0]["row"].get(mapping["sku"], "") or ""
+                                        ).casefold()
+                                    return sorted(
+                                        products,
+                                        key=key_function,
+                                        reverse=sort_mode.endswith("_desc"),
+                                    )
+
+                                eligible_products = sort_products(eligible_products)
+                                other_products = sort_products(other_products)
                                 if eligible_products:
                                     ui.label(
                                         f"Productos elegibles · {len(eligible_products):,}"
                                     ).classes("text-sm font-semibold text-slate-700")
+                                    ui.label("PRECIO DEL PROVEEDOR").classes(
+                                        "text-xs font-semibold tracking-wide text-slate-500"
+                                    )
                                     for product, item in eligible_products:
                                         row = product["row"]
                                         row_number = product["row_number"]
@@ -1049,9 +1102,10 @@ def build_ui():
                                                 ui.label(f"SKU: {sku}").classes(
                                                     "text-xs text-slate-500 pl-7"
                                                 )
-                                            ui.label(format_catalog_price(price)).classes(
-                                                "font-semibold text-slate-800 whitespace-nowrap"
-                                            )
+                                            with ui.column().classes("items-end justify-center gap-0 shrink-0 min-w-28"):
+                                                ui.label(format_catalog_price(price)).classes(
+                                                    "text-base font-bold text-slate-900 whitespace-nowrap"
+                                                )
                                             def on_product_selection(
                                                 event, source_row=row_number
                                             ):
@@ -1074,7 +1128,7 @@ def build_ui():
     
                                             checkbox.on_value_change(on_product_selection)
                                             category_product_rows.setdefault(key, []).append((
-                                                normalize_category(f"{name} {sku}"), product_row_ui
+                                                normalize_category(f"{name} {sku}"), READY, product_row_ui
                                             ))
                                 else:
                                     ui.label(
@@ -1103,14 +1157,15 @@ def build_ui():
                                                 str(row.get(mapping["price"], "") or "")
                                             )).classes("text-sm text-slate-500 whitespace-nowrap")
                                         category_product_rows.setdefault(key, []).append((
-                                            normalize_category(f"{name} {sku}"), product_row_ui
+                                            normalize_category(f"{name} {sku}"), item["technical_status"], product_row_ui
                                         ))
     
                         category_panels[key] = category_card
                         category_expansions[key] = panel
 
-                def filter_categories(event):
-                    query = normalize_category(event.value)
+                def apply_selection_filters():
+                    query = normalize_category(category_filter.value or "")
+                    selected_status = selection_status.value or "all"
                     for key, panel in category_panels.items():
                         category_matches = (
                             not query
@@ -1118,16 +1173,23 @@ def build_ui():
                             or query in normalize_category(categories_by_key[key])
                         )
                         matching_products = 0
-                        for searchable_text, product_row in category_product_rows.get(key, []):
+                        for searchable_text, product_status, product_row in category_product_rows.get(key, []):
                             product_matches = not query or query in searchable_text
-                            visible = category_matches or product_matches
+                            status_matches = selected_status == "all" or selected_status == product_status
+                            visible = product_matches and status_matches
                             product_row.set_visibility(visible)
                             matching_products += int(visible)
                         panel.set_visibility(category_matches or matching_products > 0)
                         if query and not category_matches and matching_products:
                             category_expansions[key].set_value(True)
 
-                category_filter.on_value_change(filter_categories)
+                def on_sort_change(event):
+                    state["selection_sort"] = event.value
+                    render_category_selection()
+
+                category_filter.on_value_change(apply_selection_filters)
+                selection_status.on_value_change(apply_selection_filters)
+                selection_sort.on_value_change(on_sort_change)
                 update_export_area(result)
 
             for key, controls in category_controls.items():
@@ -1197,8 +1259,7 @@ def build_ui():
                 ).props("color=primary").classes("catalog-primary-action")
 
         with ui.column() as export_panel:
-            with ui.card().classes("w-full p-6 gap-4"):
-                ui.label("4. Revisión y exportación").classes(
+            with ui.card().classes("w-full p-6 gap-4"):                ui.label("4. Revisión y exportación").classes(
                     "text-xl font-semibold text-slate-900"
                 )
                 ui.label(
