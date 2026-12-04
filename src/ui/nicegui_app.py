@@ -752,7 +752,7 @@ def build_ui():
                     category = "Sin categoría"
                 categories_by_key.setdefault(key, category)
                 products_by_category.setdefault(key, []).append(
-                    {"row_number": row_number, "row": row}
+                    {"row_number": row_number, "row": row, "category": category}
                 )
 
             categories = sorted(
@@ -918,22 +918,11 @@ def build_ui():
 
                 category_panels = {}
                 category_expansions = {}
-                category_product_rows = {}
                 category_count_labels = {}
-                with ui.element("div").classes(
-                    "grid grid-cols-1 gap-3 w-full"
-                ):
+                with ui.element("div").classes("grid grid-cols-1 gap-3 w-full"):
                     for key, category in categories:
                         category_products = products_by_category[key]
-                        category_items = {
-                            item["row_number"]: item
-                            for item in result["selection"]["items"]
-                        }
-                        suggestion = suggestions.get(key, {
-                            "status": "unmatched",
-                            "destination": None,
-                            "match_type": None,
-                        })
+                        suggestion = suggestions.get(key, {"status": "unmatched", "destination": None, "match_type": None})
                         suggested_destination = suggestion["destination"]
                         confirmed_value = state["selection_confirmations"].get(key)
                         destination_value = state["selection_category_mappings"].get(key)
@@ -947,21 +936,17 @@ def build_ui():
                                 if state["selection_state"].get(product["row_number"]) == "SELECTED"
                             )
                             category_count_labels[key] = ui.label(
-                                f"{len(category_products):,} productos · "
-                                f"{selected_in_category:,} seleccionados"
+                                f"{len(category_products):,} productos · {selected_in_category:,} seleccionados"
                             ).classes("text-xs text-slate-500")
-                            with ui.expansion(
-                                "Ver productos y configurar destino",
-                                icon="category",
-                                value=False,
-                            ).classes("w-full border border-slate-200 rounded-lg") as panel:
+                            with ui.expansion("Configurar destino WooCommerce", icon="category", value=False).classes(
+                                "w-full border border-slate-200 rounded-lg"
+                            ) as panel:
                                 destination = ui.select(
                                     options=destinations,
                                     value=destination_value,
                                     label="Categoría de destino en WooCommerce",
                                     clearable=True,
                                 ).classes("w-full")
-    
                                 accepted_destination = {"value": confirmed_value}
                                 accepted_control = {"value": None}
                                 if suggestion["status"] == "suggested":
@@ -970,23 +955,17 @@ def build_ui():
                                         if suggestion["match_type"] == "exact_path"
                                         else "Coincidencia única por nombre"
                                     )
-                                    ui.label(
-                                        f"Sugerencia: {suggested_destination} · {match_label}"
-                                    ).classes("text-sm text-blue-700")
+                                    ui.label(f"Sugerencia: {suggested_destination} · {match_label}").classes(
+                                        "text-sm text-blue-700"
+                                    )
                                     accepted = ui.checkbox(
                                         "Confirmo el destino sugerido",
                                         value=confirmed_value == suggested_destination,
                                     )
                                     accepted_control["value"] = accepted
-                                    def on_accept_suggestion(
-                                        event, category_key=key,
-                                        accepted_state=accepted_destination,
-                                        destination_selector=destination,
-                                    ):
-                                        value = (
-                                            destination_selector.value
-                                            if event.value else None
-                                        )
+
+                                    def on_accept_suggestion(event, category_key=key, accepted_state=accepted_destination, destination_selector=destination):
+                                        value = destination_selector.value if event.value else None
                                         accepted_state["value"] = value
                                         if value:
                                             state["selection_confirmations"][category_key] = value
@@ -995,25 +974,18 @@ def build_ui():
                                             state["selection_confirmations"].pop(category_key, None)
                                             state["selection_category_mappings"].pop(category_key, None)
                                         refresh_result()
-    
+
                                     accepted.on_value_change(on_accept_suggestion)
                                 elif suggestion["status"] == "ambiguous":
                                     ui.label(
-                                        "Hay varias coincidencias posibles. Elegí el destino "
-                                        "correcto manualmente."
+                                        "Hay varias coincidencias posibles. Elegí el destino correcto manualmente."
                                     ).classes("text-sm text-amber-800")
                                 else:
                                     ui.label(
-                                        "No hay una sugerencia confiable. Elegí el destino "
-                                        "manualmente."
+                                        "No hay una sugerencia confiable. Elegí el destino manualmente."
                                     ).classes("text-sm text-amber-800")
-    
-                                def on_destination_change(
-                                    event, category_key=key,
-                                    suggestion_data=suggestion,
-                                    accepted_state=accepted_destination,
-                                    confirmation_control=accepted_control,
-                                ):
+
+                                def on_destination_change(event, category_key=key, suggestion_data=suggestion, accepted_state=accepted_destination, confirmation_control=accepted_control):
                                     selected_destination = event.value
                                     accepted_state["value"] = None
                                     update_category_destination(
@@ -1026,159 +998,90 @@ def build_ui():
                                     if confirmation_control["value"] is not None:
                                         confirmation_control["value"].set_value(False)
                                     refresh_result()
-    
-                                destination.on_value_change(on_destination_change)
-                                category_controls[key] = {
-                                    "destination": destination,
-                                    "suggestion": suggestion,
-                                }
-    
-                                ui.separator()
-                                eligible_products = []
-                                other_products = []
-                                for product in category_products:
-                                    item = category_items[product["row_number"]]
-                                    if item["technical_status"] == READY:
-                                        eligible_products.append((product, item))
-                                    else:
-                                        other_products.append((product, item))
-    
-                                def sort_products(products):
-                                    query_items = [
-                                        {
-                                            "row_number": product["row_number"],
-                                            "row": product["row"],
-                                            "category": product.get("category", ""),
-                                            "technical_status": item["technical_status"],
-                                        }
-                                        for product, item in products
-                                    ]
-                                    ordered_items = query_catalog(
-                                        query_items,
-                                        sort_by=state["selection_sort"].split("_")[0],
-                                        sort_direction=state["selection_sort"].split("_")[-1],
-                                        name_column=mapping["name"],
-                                        sku_column=mapping["sku"],
-                                        price_column=mapping["price"],
-                                    )
-                                    item_by_row = {
-                                        product["row_number"]: (product, item)
-                                        for product, item in products
-                                    }
-                                    return [
-                                        item_by_row[product["row_number"]]
-                                        for product in ordered_items
-                                    ]
 
-                                eligible_products = sort_products(eligible_products)
-                                other_products = sort_products(other_products)
-                                if eligible_products:
-                                    ui.label(
-                                        f"Productos elegibles · {len(eligible_products):,}"
-                                    ).classes("text-sm font-semibold text-slate-700")
-                                    ui.label("PRECIO DEL PROVEEDOR").classes(
-                                        "text-xs font-semibold tracking-wide text-slate-500"
-                                    )
-                                    for product, item in eligible_products:
-                                        row = product["row"]
-                                        row_number = product["row_number"]
-                                        sku = str(row.get(mapping["sku"], "") or "Sin SKU")
-                                        name = str(row.get(mapping["name"], "") or "Sin nombre")
-                                        price = str(row.get(mapping["price"], "") or "Sin precio")
-                                        selected = state["selection_state"].get(row_number) == "SELECTED"
-                                        with ui.row().classes(
-                                            "w-full items-center justify-between gap-3 py-2 border-b border-slate-100"
-                                        ) as product_row_ui:
-                                            with ui.column().classes("min-w-0 flex-grow gap-0"):
-                                                checkbox = ui.checkbox(
-                                                    name,
-                                                    value=selected,
-                                                ).classes("font-medium")
-                                                ui.label(f"SKU: {sku}").classes(
-                                                    "text-xs text-slate-500 pl-7"
-                                                )
-                                            with ui.column().classes("items-end justify-center gap-0 shrink-0 min-w-28"):
-                                                ui.label(format_catalog_price(price)).classes(
-                                                    "text-base font-bold text-slate-900 whitespace-nowrap"
-                                                )
-                                            def on_product_selection(
-                                                event, source_row=row_number
-                                            ):
-                                                eligible_rows = {
-                                                    candidate["row_number"]
-                                                    for status in (READY,)
-                                                    for candidate in state["selection_result"]["add_products"][status]
-                                                }
-                                                try:
-                                                    state["selection_state"] = set_product_selection(
-                                                        state["selection_state"],
-                                                        source_row,
-                                                        selected=bool(event.value),
-                                                        eligible_row_numbers=eligible_rows,
-                                                    )
-                                                except (KeyError, TypeError, ValueError) as exc:
-                                                    ui.notify(str(exc), type="warning")
-                                                    return
-                                                refresh_result()
-    
-                                            checkbox.on_value_change(on_product_selection)
-                                            category_product_rows.setdefault(key, []).append((
-                                                row_number, normalize_category(f"{name} {sku}"),
-                                                READY, product_row_ui
-                                            ))
-                                else:
-                                    ui.label(
-                                        "No hay productos técnicamente elegibles en esta categoría."
-                                    ).classes("text-sm text-slate-500")
-    
-                                if other_products:
-                                    ui.separator()
-                                    ui.label(
-                                        f"No seleccionables · {len(other_products):,}"
-                                    ).classes("text-sm font-semibold text-slate-500")
-                                    for product, item in other_products:
-                                        row = product["row"]
-                                        sku = str(row.get(mapping["sku"], "") or "Sin SKU")
-                                        name = str(row.get(mapping["name"], "") or "Sin nombre")
-                                        with ui.row().classes(
-                                            "w-full items-start justify-between gap-3 py-2 border-b border-slate-100"
-                                        ) as product_row_ui:
-                                            with ui.column().classes("min-w-0 flex-grow gap-0"):
-                                                ui.label(name).classes("text-sm text-slate-700")
-                                                ui.label(f"SKU: {sku}").classes("text-xs text-slate-500")
-                                                ui.label(
-                                                    f'{item["technical_status"]} · {item["reason"]}'
-                                                ).classes("text-xs text-slate-500")
-                                            ui.label(format_catalog_price(
-                                                str(row.get(mapping["price"], "") or "")
-                                            )).classes("text-sm text-slate-500 whitespace-nowrap")
-                                        category_product_rows.setdefault(key, []).append((
-                                            product["row_number"],
-                                            normalize_category(f"{name} {sku}"),
-                                            item["technical_status"],
-                                            product_row_ui,
-                                        ))
-    
+                                destination.on_value_change(on_destination_change)
+                                category_controls[key] = {"destination": destination, "suggestion": suggestion}
+
                         category_panels[key] = category_card
                         category_expansions[key] = panel
+
+                ui.label("Catálogo completo").classes("text-base font-semibold text-slate-900 mt-2")
+                ui.label(
+                    "Los destinos se configuran por categoría. La selección de productos se administra en esta lista global."
+                ).classes("text-sm text-slate-600")
+                item_by_row = {item["row_number"]: item for item in result["selection"]["items"]}
+                product_by_row = {
+                    product["row_number"]: product
+                    for products in products_by_category.values()
+                    for product in products
+                }
+                query_items = [
+                    {
+                        "row_number": product["row_number"],
+                        "row": product["row"],
+                        "category": product["category"],
+                        "technical_status": item_by_row[product["row_number"]]["technical_status"],
+                    }
+                    for product in product_by_row.values()
+                ]
+                ordered_items = query_catalog(
+                    query_items,
+                    sort_by=state["selection_sort"].split("_")[0],
+                    sort_direction=state["selection_sort"].split("_")[-1],
+                    name_column=mapping["name"],
+                    sku_column=mapping["sku"],
+                    price_column=mapping["price"],
+                )
+                global_product_rows = {}
+                with ui.column().classes("w-full gap-1"):
+                    for query_item in ordered_items:
+                        row_number = query_item["row_number"]
+                        product = product_by_row[row_number]
+                        item = item_by_row[row_number]
+                        row = product["row"]
+                        name = str(row.get(mapping["name"], "") or "Sin nombre")
+                        sku = str(row.get(mapping["sku"], "") or "Sin SKU")
+                        price = str(row.get(mapping["price"], "") or "")
+                        category = product["category"]
+                        status = item["technical_status"]
+                        selected = state["selection_state"].get(row_number) == "SELECTED"
+                        with ui.row().classes(
+                            "w-full items-center justify-between gap-3 py-2 px-2 border-b border-slate-100"
+                        ) as product_row_ui:
+                            with ui.column().classes("min-w-0 flex-grow gap-0"):
+                                if status == READY:
+                                    checkbox = ui.checkbox(name, value=selected).classes("font-medium")
+
+                                    def on_product_selection(event, source_row=row_number):
+                                        eligible_rows = {
+                                            candidate["row_number"]
+                                            for candidate in state["selection_result"]["add_products"][READY]
+                                        }
+                                        try:
+                                            state["selection_state"] = set_product_selection(
+                                                state["selection_state"],
+                                                source_row,
+                                                selected=bool(event.value),
+                                                eligible_row_numbers=eligible_rows,
+                                            )
+                                        except (KeyError, TypeError, ValueError) as exc:
+                                            ui.notify(str(exc), type="warning")
+                                            return
+                                        refresh_result()
+
+                                    checkbox.on_value_change(on_product_selection)
+                                else:
+                                    ui.label(name).classes("text-sm font-medium text-slate-700")
+                                    ui.label(f'{status} · {item["reason"]}').classes("text-xs text-slate-500")
+                                ui.label(f"SKU: {sku} · {category}").classes("text-xs text-slate-500")
+                            ui.label(format_catalog_price(price)).classes(
+                                "text-sm font-semibold text-slate-900 whitespace-nowrap"
+                            )
+                        global_product_rows[row_number] = product_row_ui
 
                 def apply_selection_filters():
                     search_text = category_filter.value or ""
                     selected_status = selection_status.value or "all"
-                    item_by_row = {
-                        item["row_number"]: item
-                        for item in result["selection"]["items"]
-                    }
-                    query_items = [
-                        {
-                            "row_number": product["row_number"],
-                            "row": product["row"],
-                            "category": product.get("category", ""),
-                            "technical_status": item_by_row[product["row_number"]]["technical_status"],
-                        }
-                        for products in products_by_category.values()
-                        for product in products
-                    ]
                     matching_items = query_catalog(
                         query_items,
                         search=search_text,
@@ -1191,19 +1094,16 @@ def build_ui():
                     )
                     matching_rows = {item["row_number"] for item in matching_items}
                     query_key = normalize_category(search_text)
+                    for row_number, product_row in global_product_rows.items():
+                        product_row.set_visibility(row_number in matching_rows)
                     for key, panel in category_panels.items():
                         category_matches = (
                             not query_key
                             or query_key in key
                             or query_key in normalize_category(categories_by_key[key])
                         )
-                        matching_products = 0
-                        for row_number, searchable_text, product_status, product_row in category_product_rows.get(key, []):
-                            visible = row_number in matching_rows
-                            product_row.set_visibility(visible)
-                            matching_products += int(visible)
-                        panel.set_visibility(category_matches or matching_products > 0)
-                        if query_key and not category_matches and matching_products:
+                        panel.set_visibility(category_matches)
+                        if query_key and category_matches:
                             category_expansions[key].set_value(True)
 
                 def on_sort_change(event):
