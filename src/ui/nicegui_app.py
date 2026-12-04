@@ -1121,7 +1121,8 @@ def build_ui():
     
                                             checkbox.on_value_change(on_product_selection)
                                             category_product_rows.setdefault(key, []).append((
-                                                normalize_category(f"{name} {sku}"), READY, product_row_ui
+                                                row_number, normalize_category(f"{name} {sku}"),
+                                                READY, product_row_ui
                                             ))
                                 else:
                                     ui.label(
@@ -1150,30 +1151,57 @@ def build_ui():
                                                 str(row.get(mapping["price"], "") or "")
                                             )).classes("text-sm text-slate-500 whitespace-nowrap")
                                         category_product_rows.setdefault(key, []).append((
-                                            normalize_category(f"{name} {sku}"), item["technical_status"], product_row_ui
+                                            product["row_number"],
+                                            normalize_category(f"{name} {sku}"),
+                                            item["technical_status"],
+                                            product_row_ui,
                                         ))
     
                         category_panels[key] = category_card
                         category_expansions[key] = panel
 
                 def apply_selection_filters():
-                    query = normalize_category(category_filter.value or "")
+                    search_text = category_filter.value or ""
                     selected_status = selection_status.value or "all"
+                    query_items = [
+                        {
+                            "row_number": product["row_number"],
+                            "row": product["row"],
+                            "category": product.get("category", ""),
+                            "technical_status": item["technical_status"],
+                        }
+                        for products in products_by_category.values()
+                        for product in products
+                        for item in [next(
+                            candidate for candidate in result["selection"]["items"]
+                            if candidate["row_number"] == product["row_number"]
+                        )]
+                    ]
+                    matching_items = query_catalog(
+                        query_items,
+                        search=search_text,
+                        status=selected_status,
+                        sort_by=state["selection_sort"].split("_")[0],
+                        sort_direction=state["selection_sort"].split("_")[-1],
+                        name_column=mapping["name"],
+                        sku_column=mapping["sku"],
+                        price_column=mapping["price"],
+                    )
+                    matching_rows = {item["row_number"] for item in matching_items}
+                    query_key = normalize_category(search_text)
                     for key, panel in category_panels.items():
                         category_matches = (
-                            not query
-                            or query in key
-                            or query in normalize_category(categories_by_key[key])
+                            not query_key
+                            or query_key in key
+                            or query_key in normalize_category(categories_by_key[key])
                         )
                         matching_products = 0
-                        for searchable_text, product_status, product_row in category_product_rows.get(key, []):
-                            product_matches = not query or query in searchable_text
-                            status_matches = selected_status == "all" or selected_status == product_status
-                            visible = product_matches and status_matches
+                        for row_number, searchable_text, product_status, product_row in category_product_rows.get(key, []):
+                            visible = row_number in matching_rows
                             product_row.set_visibility(visible)
                             matching_products += int(visible)
                         panel.set_visibility(category_matches or matching_products > 0)
-                        if query and not category_matches and matching_products:
+                        if query_key and not category_matches and matching_products:
                             category_expansions[key].set_value(True)
 
                 def on_sort_change(event):
