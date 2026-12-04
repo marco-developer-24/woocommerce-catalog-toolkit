@@ -1025,6 +1025,15 @@ def build_ui():
                         category_panels[key] = category_card
                         category_expansions[key] = panel
 
+                ui.button(
+                    "Ver productos y configurar destino",
+                    on_click=lambda: [
+                        expansion.set_value(True)
+                        for expansion in category_expansions.values()
+                    ],
+                    icon="tune",
+                ).props("outline color=secondary").classes("w-full sm:w-auto")
+
                 ui.label("Catálogo completo").classes("text-base font-semibold text-slate-900 mt-2")
                 ui.label(
                     "Los destinos se configuran por categoría. La selección de productos se administra en esta lista global."
