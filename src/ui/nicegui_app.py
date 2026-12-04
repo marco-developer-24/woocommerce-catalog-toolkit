@@ -891,6 +891,8 @@ def build_ui():
                             "name_desc": "Nombre: Z → A",
                             "sku_asc": "SKU: A → Z",
                             "sku_desc": "SKU: Z → A",
+                            "category_asc": "Categoría: A → Z",
+                            "category_desc": "Categoría: Z → A",
                         },
                         value=state["selection_sort"],
                         label="Ordenar por",
@@ -1163,19 +1165,19 @@ def build_ui():
                 def apply_selection_filters():
                     search_text = category_filter.value or ""
                     selected_status = selection_status.value or "all"
+                    item_by_row = {
+                        item["row_number"]: item
+                        for item in result["selection"]["items"]
+                    }
                     query_items = [
                         {
                             "row_number": product["row_number"],
                             "row": product["row"],
                             "category": product.get("category", ""),
-                            "technical_status": item["technical_status"],
+                            "technical_status": item_by_row[product["row_number"]]["technical_status"],
                         }
                         for products in products_by_category.values()
                         for product in products
-                        for item in [next(
-                            candidate for candidate in result["selection"]["items"]
-                            if candidate["row_number"] == product["row_number"]
-                        )]
                     ]
                     matching_items = query_catalog(
                         query_items,
