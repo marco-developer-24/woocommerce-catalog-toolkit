@@ -1063,6 +1063,14 @@ def build_ui():
                 )
                 global_product_rows = {}
                 catalog_result_count = ui.label().classes("text-xs text-slate-500")
+                stock_column = mapping.get("stock")
+                with ui.row().classes(
+                    "w-full items-center gap-3 px-2 py-2 border-b border-slate-200 "
+                    "text-xs font-semibold text-slate-500"
+                ):
+                    ui.label("Producto").classes("min-w-0 flex-grow")
+                    ui.label("Stock proveedor").classes("hidden sm:block w-28 text-right")
+                    ui.label("Precio proveedor").classes("w-36 text-right")
                 with ui.column().classes("w-full gap-1"):
                     for query_item in ordered_items:
                         row_number = query_item["row_number"]
@@ -1072,6 +1080,10 @@ def build_ui():
                         name = str(row.get(mapping["name"], "") or "Sin nombre")
                         sku = str(row.get(mapping["sku"], "") or "Sin SKU")
                         price = str(row.get(mapping["price"], "") or "")
+                        stock_value = (
+                            str(row.get(stock_column, "") or "").strip()
+                            if stock_column else ""
+                        )
                         category = product["category"]
                         status = item["technical_status"]
                         selected = state["selection_state"].get(row_number) == "SELECTED"
@@ -1104,8 +1116,11 @@ def build_ui():
                                     ui.label(name).classes("text-sm font-medium text-slate-700")
                                     ui.label(f'{status} · {item["reason"]}').classes("text-xs text-slate-500")
                                 ui.label(f"SKU: {sku} · {category}").classes("text-xs text-slate-500")
+                            ui.label(stock_value or "No informado").classes(
+                                "hidden sm:block w-28 text-right text-xs text-slate-600"
+                            )
                             ui.label(format_catalog_price(price)).classes(
-                                "text-sm font-semibold text-slate-900 whitespace-nowrap"
+                                "w-36 text-right text-sm font-semibold text-slate-900 whitespace-nowrap"
                             )
                         global_product_rows[row_number] = product_row_ui
 
