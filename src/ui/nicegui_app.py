@@ -11,6 +11,7 @@ from src.application.store_setup import (
     inspect_store_file,
 )
 from src.application.catalog_preparation import prepare_catalog
+from src.application.catalog_query import query_catalog
 from src.application.catalog_exports import make_dict_rows_csv
 from src.application.woocommerce_categories import (
     suggest_destination_categories,
@@ -1040,34 +1041,32 @@ def build_ui():
                                     else:
                                         other_products.append((product, item))
     
-                                def supplier_price_value(pair):
-                                    return parse_non_negative_decimal(
-                                        pair[0]["row"].get(mapping["price"], "")
-                                    )
-
                                 def sort_products(products):
-                                    sort_mode = state["selection_sort"]
-                                    if sort_mode.startswith("price_"):
-                                        priced = [pair for pair in products if supplier_price_value(pair) is not None]
-                                        unpriced = [pair for pair in products if supplier_price_value(pair) is None]
-                                        priced.sort(
-                                            key=supplier_price_value,
-                                            reverse=sort_mode == "price_desc",
-                                        )
-                                        return priced + unpriced
-                                    if sort_mode.startswith("name_"):
-                                        key_function = lambda pair: str(
-                                            pair[0]["row"].get(mapping["name"], "") or ""
-                                        ).casefold()
-                                    else:
-                                        key_function = lambda pair: str(
-                                            pair[0]["row"].get(mapping["sku"], "") or ""
-                                        ).casefold()
-                                    return sorted(
-                                        products,
-                                        key=key_function,
-                                        reverse=sort_mode.endswith("_desc"),
+                                    query_items = [
+                                        {
+                                            "row_number": product["row_number"],
+                                            "row": product["row"],
+                                            "category": product.get("category", ""),
+                                            "technical_status": item["technical_status"],
+                                        }
+                                        for product, item in products
+                                    ]
+                                    ordered_items = query_catalog(
+                                        query_items,
+                                        sort_by=state["selection_sort"].split("_")[0],
+                                        sort_direction=state["selection_sort"].split("_")[-1],
+                                        name_column=mapping["name"],
+                                        sku_column=mapping["sku"],
+                                        price_column=mapping["price"],
                                     )
+                                    item_by_row = {
+                                        product["row_number"]: (product, item)
+                                        for product, item in products
+                                    }
+                                    return [
+                                        item_by_row[product["row_number"]]
+                                        for product in ordered_items
+                                    ]
 
                                 eligible_products = sort_products(eligible_products)
                                 other_products = sort_products(other_products)
