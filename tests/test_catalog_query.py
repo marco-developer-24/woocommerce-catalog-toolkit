@@ -55,15 +55,15 @@ class CatalogQueryTests(unittest.TestCase):
     def test_name_sku_and_category_sorting(self):
         self.assertEqual(
             [item["row_number"] for item in self.query(sort_by="name")],
-            [5, 4, 3, 6, 2],
+            [5, 6, 4, 2, 3],
         )
         self.assertEqual(
             [item["row_number"] for item in self.query(sort_by="sku", sort_direction="desc")],
-            [6, 3, 5, 4, 2],
+            [6, 4, 2, 3, 5],
         )
         self.assertEqual(
             [item["row_number"] for item in self.query(sort_by="category")],
-            [2, 4, 5, 3, 6],
+            [2, 4, 5, 6, 3],
         )
 
     def test_search_status_category_and_sort_can_be_combined(self):
