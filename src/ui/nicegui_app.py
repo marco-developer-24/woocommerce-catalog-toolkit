@@ -53,6 +53,9 @@ def build_ui():
         "selection_state": {},
         "selection_confirmations": {},
         "selection_sort": "price_asc",
+        "selection_search": "",
+        "selection_status_filter": "all",
+        "selection_category_filter": "",
     }
     provider_selectors = {}
     store_selectors = {}
@@ -882,7 +885,21 @@ def build_ui():
                     category_filter = ui.input(
                         label="Buscar productos o categorías",
                         placeholder="Nombre del producto o SKU…",
+                        value=state["selection_search"],
                     ).props("clearable").classes("flex-grow min-w-64")
+                    category_filter.on_value_change(
+                        lambda event: state.__setitem__("selection_search", event.value or "")
+                    )
+                    supplier_category_filter = ui.select(
+                        options={"": "Todas las categorías", **{
+                            key: category for key, category in categories
+                        }},
+                        value=state["selection_category_filter"],
+                        label="Categoría del proveedor",
+                    ).classes("w-full sm:w-64")
+                    supplier_category_filter.on_value_change(
+                        lambda event: state.__setitem__("selection_category_filter", event.value or "")
+                    )
                     selection_sort = ui.select(
                         options={
                             "price_asc": "Precio proveedor: menor a mayor",
@@ -905,9 +922,12 @@ def build_ui():
                             BLOCKED: "Bloqueados",
                             EXCLUDED: "Ya existentes",
                         },
-                        value="all",
+                        value=state["selection_status_filter"],
                         label="Filtrar estado",
                     ).classes("w-full sm:w-52")
+                    selection_status.on_value_change(
+                        lambda event: state.__setitem__("selection_status_filter", event.value or "all")
+                    )
 
                 if not destinations:
                     ui.label(
@@ -1033,6 +1053,7 @@ def build_ui():
                     price_column=mapping["price"],
                 )
                 global_product_rows = {}
+                catalog_result_count = ui.label().classes("text-xs text-slate-500")
                 with ui.column().classes("w-full gap-1"):
                     for query_item in ordered_items:
                         row_number = query_item["row_number"]
@@ -1086,6 +1107,7 @@ def build_ui():
                         query_items,
                         search=search_text,
                         status=selected_status,
+                        category=supplier_category_filter.value or None,
                         sort_by=state["selection_sort"].split("_")[0],
                         sort_direction=state["selection_sort"].split("_")[-1],
                         name_column=mapping["name"],
@@ -1093,26 +1115,21 @@ def build_ui():
                         price_column=mapping["price"],
                     )
                     matching_rows = {item["row_number"] for item in matching_items}
-                    query_key = normalize_category(search_text)
+                    catalog_result_count.set_text(
+                        f"{len(matching_items):,} de {len(query_items):,} productos"
+                    )
                     for row_number, product_row in global_product_rows.items():
                         product_row.set_visibility(row_number in matching_rows)
-                    for key, panel in category_panels.items():
-                        category_matches = (
-                            not query_key
-                            or query_key in key
-                            or query_key in normalize_category(categories_by_key[key])
-                        )
-                        panel.set_visibility(category_matches)
-                        if query_key and category_matches:
-                            category_expansions[key].set_value(True)
 
                 def on_sort_change(event):
                     state["selection_sort"] = event.value
                     render_category_selection()
 
                 category_filter.on_value_change(apply_selection_filters)
+                supplier_category_filter.on_value_change(apply_selection_filters)
                 selection_status.on_value_change(apply_selection_filters)
                 selection_sort.on_value_change(on_sort_change)
+                apply_selection_filters()
                 update_export_area(result)
 
             for key, controls in category_controls.items():
