@@ -1073,6 +1073,57 @@ def build_ui():
                     ui.label("Stock proveedor").classes("hidden sm:block w-28 text-right")
                     ui.label("Precio proveedor").classes("w-36 text-right")
                 catalog_page_container = ui.column().classes("w-full gap-1")
+                page_size = 50
+                catalog_row_slots = []
+                eligible_rows = {
+                    candidate["row_number"]
+                    for candidate in result["add_products"][READY]
+                }
+
+                for _ in range(page_size):
+                    with ui.row().classes(
+                        "w-full items-center justify-between gap-3 py-2 px-2 border-b border-slate-100"
+                    ) as row_container:
+                        with ui.column().classes("min-w-0 flex-grow gap-0"):
+                            checkbox = ui.checkbox("").classes("font-medium")
+                            status_label = ui.label().classes("text-xs text-slate-500")
+                            sku_label = ui.label().classes("text-xs text-slate-500")
+                        stock_label = ui.label("No informado").classes(
+                            "hidden sm:block w-28 text-right text-xs text-slate-600"
+                        )
+                        price_label = ui.label().classes(
+                            "w-36 text-right text-sm font-semibold text-slate-900 whitespace-nowrap"
+                        )
+                    slot = {
+                        "container": row_container,
+                        "checkbox": checkbox,
+                        "status": status_label,
+                        "sku": sku_label,
+                        "stock": stock_label,
+                        "price": price_label,
+                        "row_number": None,
+                    }
+
+                    def on_product_selection(event, row_slot=slot):
+                        source_row = row_slot["row_number"]
+                        if source_row is None:
+                            return
+                        try:
+                            state["selection_state"] = set_product_selection(
+                                state["selection_state"],
+                                source_row,
+                                selected=bool(event.value),
+                                eligible_row_numbers=eligible_rows,
+                            )
+                        except (KeyError, TypeError, ValueError) as exc:
+                            ui.notify(str(exc), type="warning")
+                            return
+                        refresh_result()
+
+                    checkbox.on_value_change(on_product_selection)
+                    row_container.set_visibility(False)
+                    catalog_row_slots.append(slot)
+
                 with ui.row().classes("w-full items-center justify-between py-2"):
                     previous_page_button = ui.button(
                         "Anterior",
@@ -1091,58 +1142,41 @@ def build_ui():
                     state["selection_page"] = min(max(1, state["selection_page"]), total_pages)
                     start_index = (state["selection_page"] - 1) * page_size
                     page_items = matching_items[start_index:start_index + page_size]
-                    catalog_page_container.clear()
-                    with catalog_page_container:
-                        for query_item in page_items:
-                            row_number = query_item["row_number"]
-                            product = product_by_row[row_number]
-                            item = item_by_row[row_number]
-                            row = product["row"]
-                            name = str(row.get(mapping["name"], "") or "Sin nombre")
-                            sku = str(row.get(mapping["sku"], "") or "Sin SKU")
-                            price = str(row.get(mapping["price"], "") or "")
-                            stock_value = (
-                                str(row.get(stock_column, "") or "").strip()
-                                if stock_column else ""
-                            )
-                            category = product["category"]
-                            status = item["technical_status"]
-                            selected = state["selection_state"].get(row_number) == "SELECTED"
-                            with ui.row().classes(
-                                "w-full items-center justify-between gap-3 py-2 px-2 border-b border-slate-100"
-                            ):
-                                with ui.column().classes("min-w-0 flex-grow gap-0"):
-                                    if status == READY:
-                                        checkbox = ui.checkbox(name, value=selected).classes("font-medium")
 
-                                        def on_product_selection(event, source_row=row_number):
-                                            eligible_rows = {
-                                                candidate["row_number"]
-                                                for candidate in state["selection_result"]["add_products"][READY]
-                                            }
-                                            try:
-                                                state["selection_state"] = set_product_selection(
-                                                    state["selection_state"],
-                                                    source_row,
-                                                    selected=bool(event.value),
-                                                    eligible_row_numbers=eligible_rows,
-                                                )
-                                            except (KeyError, TypeError, ValueError) as exc:
-                                                ui.notify(str(exc), type="warning")
-                                                return
-                                            refresh_result()
+                    for index, slot in enumerate(catalog_row_slots):
+                        if index >= len(page_items):
+                            slot["row_number"] = None
+                            slot["container"].set_visibility(False)
+                            continue
 
-                                        checkbox.on_value_change(on_product_selection)
-                                    else:
-                                        ui.label(name).classes("text-sm font-medium text-slate-700")
-                                        ui.label(f'{status} · {item["reason"]}').classes("text-xs text-slate-500")
-                                    ui.label(f"SKU: {sku} · {category}").classes("text-xs text-slate-500")
-                                ui.label(stock_value or "No informado").classes(
-                                    "hidden sm:block w-28 text-right text-xs text-slate-600"
-                                )
-                                ui.label(format_catalog_price(price)).classes(
-                                    "w-36 text-right text-sm font-semibold text-slate-900 whitespace-nowrap"
-                                )
+                        query_item = page_items[index]
+                        row_number = query_item["row_number"]
+                        product = product_by_row[row_number]
+                        item = item_by_row[row_number]
+                        row = product["row"]
+                        name = str(row.get(mapping["name"], "") or "Sin nombre")
+                        sku = str(row.get(mapping["sku"], "") or "Sin SKU")
+                        price = str(row.get(mapping["price"], "") or "")
+                        stock_value = (
+                            str(row.get(stock_column, "") or "").strip()
+                            if stock_column else ""
+                        )
+                        category = product["category"]
+                        status = item["technical_status"]
+                        selected = state["selection_state"].get(row_number) == "SELECTED"
+
+                        slot["row_number"] = row_number
+                        slot["checkbox"].set_text(name)
+                        slot["checkbox"].set_value(selected)
+                        slot["checkbox"].set_enabled(status == READY)
+                        slot["status"].set_text(
+                            f'{status} · {item["reason"]}' if status != READY else ""
+                        )
+                        slot["sku"].set_text(f"SKU: {sku} · {category}")
+                        slot["stock"].set_text(stock_value or "No informado")
+                        slot["price"].set_text(format_catalog_price(price))
+                        slot["container"].set_visibility(True)
+
                     catalog_page_label.set_text(
                         f"Página {state['selection_page']} de {total_pages}"
                     )
@@ -1175,7 +1209,7 @@ def build_ui():
                 def on_sort_change(event):
                     state["selection_sort"] = event.value
                     state["selection_page"] = 1
-                    render_category_selection()
+                    apply_selection_filters()
 
                 category_filter.on_value_change(lambda event: (state.__setitem__("selection_page", 1), apply_selection_filters()))
                 supplier_category_filter.on_value_change(lambda event: (state.__setitem__("selection_page", 1), apply_selection_filters()))
