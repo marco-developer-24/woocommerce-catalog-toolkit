@@ -70,7 +70,7 @@ async def test_product_selection_checkbox_updates_real_selection_summary(user):
     search.type("Hogar")
 
     await user.should_see("Producto hogar")
-    assert not user.find("Producto de prueba").elements
+    assert not user.find("Producto de prueba", raise_on_missing=False).elements
     await user.should_see("1 seleccionados")
 
     user.find("Producto hogar").click()
