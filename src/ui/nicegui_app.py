@@ -1112,7 +1112,7 @@ def build_ui():
                             state["selection_state"] = set_product_selection(
                                 state["selection_state"],
                                 source_row,
-                                selected=bool(event.value),
+                                selected=bool(event.sender.value),
                                 eligible_row_numbers=eligible_rows,
                             )
                         except (KeyError, TypeError, ValueError) as exc:
@@ -1120,7 +1120,9 @@ def build_ui():
                             return
                         refresh_result()
 
-                    checkbox.on_value_change(on_product_selection)
+                    # Programmatic set_value() calls during rendering must not
+                    # be interpreted as new selection decisions.
+                    checkbox.on("click", on_product_selection)
                     row_container.set_visibility(False)
                     catalog_row_slots.append(slot)
 
