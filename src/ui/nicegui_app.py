@@ -1102,9 +1102,12 @@ def build_ui():
                         "stock": stock_label,
                         "price": price_label,
                         "row_number": None,
+                        "syncing": False,
                     }
 
                     def on_product_selection(event, row_slot=slot):
+                        if row_slot["syncing"]:
+                            return
                         source_row = row_slot["row_number"]
                         if source_row is None:
                             return
@@ -1120,9 +1123,9 @@ def build_ui():
                             return
                         refresh_result()
 
-                    # Programmatic set_value() calls during rendering must not
-                    # be interpreted as new selection decisions.
-                    checkbox.on("click", on_product_selection)
+                    # Keep value-change handling for real user interactions,
+                    # while ignoring the programmatic synchronization in render_catalog_page.
+                    checkbox.on_value_change(on_product_selection)
                     row_container.set_visibility(False)
                     catalog_row_slots.append(slot)
 
@@ -1169,7 +1172,11 @@ def build_ui():
 
                         slot["row_number"] = row_number
                         slot["checkbox"].set_text(name)
-                        slot["checkbox"].set_value(selected)
+                        slot["syncing"] = True
+                        try:
+                            slot["checkbox"].set_value(selected)
+                        finally:
+                            slot["syncing"] = False
                         slot["checkbox"].set_enabled(status == READY)
                         slot["status"].set_text(
                             f'{status} · {item["reason"]}' if status != READY else ""
