@@ -95,6 +95,12 @@ class CatalogQueryTests(unittest.TestCase):
             self.query(sort_by="stock")
         with self.assertRaisesRegex(ValueError, "Unsupported sort direction"):
             self.query(sort_direction="sideways")
+        with self.assertRaisesRegex(ValueError, "Unsupported catalog status"):
+            self.query(status=["ready"])
+        with self.assertRaisesRegex(ValueError, "Unsupported sort field"):
+            self.query(sort_by=["price"])
+        with self.assertRaisesRegex(ValueError, "Unsupported sort direction"):
+            self.query(sort_direction=["asc"])
 
 
 if __name__ == "__main__":
