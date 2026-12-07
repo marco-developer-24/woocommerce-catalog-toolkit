@@ -37,11 +37,11 @@ def query_catalog(
     ):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{label} must be a non-empty string.")
-    if status not in VALID_STATUSES:
+    if not isinstance(status, str) or status not in VALID_STATUSES:
         raise ValueError(f"Unsupported catalog status: {status!r}.")
-    if sort_by not in VALID_SORT_FIELDS:
+    if not isinstance(sort_by, str) or sort_by not in VALID_SORT_FIELDS:
         raise ValueError(f"Unsupported sort field: {sort_by!r}.")
-    if sort_direction not in VALID_DIRECTIONS:
+    if not isinstance(sort_direction, str) or sort_direction not in VALID_DIRECTIONS:
         raise ValueError(f"Unsupported sort direction: {sort_direction!r}.")
 
     search_key = normalize_category(search)
