@@ -1115,7 +1115,7 @@ def build_ui():
                             state["selection_state"] = set_product_selection(
                                 state["selection_state"],
                                 source_row,
-                                selected=bool(event.sender.value),
+                                selected=bool(event.value),
                                 eligible_row_numbers=eligible_rows,
                             )
                         except (KeyError, TypeError, ValueError) as exc:
