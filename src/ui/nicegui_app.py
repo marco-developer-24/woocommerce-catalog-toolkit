@@ -809,6 +809,10 @@ def build_ui():
                 summary_labels["review"].set_text(f'{summary["review"]:,}')
                 summary_labels["blocked"].set_text(f'{summary["blocked"]:,}')
                 summary_labels["existing"].set_text(f'{summary["excluded_existing"]:,}')
+                selection_item_by_row = {
+                    item["row_number"]: item
+                    for item in result["selection"]["items"]
+                }
                 for category_key, count_label in category_count_labels.items():
                     selected_count = sum(
                         1 for product in products_by_category[category_key]
@@ -821,10 +825,7 @@ def build_ui():
                     category_status_counts = {
                         status: sum(
                             1 for product in products_by_category[category_key]
-                            if next(
-                                item for item in result["selection"]["items"]
-                                if item["row_number"] == product["row_number"]
-                            )["technical_status"] == status
+                            if selection_item_by_row[product["row_number"]]["technical_status"] == status
                         )
                         for status in (READY, REVIEW, BLOCKED, EXCLUDED)
                     }
