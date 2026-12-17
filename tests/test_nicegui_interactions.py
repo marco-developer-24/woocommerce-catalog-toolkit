@@ -350,3 +350,65 @@ async def test_product_selection_persists_when_sort_order_changes(user):
         content="Producto Alfa",
     )
     assert next(iter(selected_checkbox.elements)).value is True
+
+
+@pytest.mark.asyncio
+async def test_product_selection_persists_when_status_filter_changes(user):
+    @ui.page("/")
+    def page():
+        build_ui()
+
+    await user.open("/")
+
+    provider_csv = (
+        "SKU;Nombre;Categoría;Precio;Stock\n"
+        "READY-001;Producto elegible;Accesorios;1250;10\n"
+        "BLOCKED-001;Producto sin stock;Accesorios;900;0\n"
+    ).encode("utf-8")
+    provider_upload = next(
+        element
+        for element in user.find(ui.upload).elements
+        if element.label == "Seleccionar CSV del proveedor"
+    )
+    provider_upload.handle_uploads([
+        UploadFile(filename="catalogo-estados.csv", file=BytesIO(provider_csv))
+    ])
+
+    await user.should_see("Confirmar mapeo del proveedor")
+    user.find("Confirmar mapeo del proveedor").click()
+    await user.should_see("Configuración del proveedor confirmada")
+
+    user.find("Continuar sin exportación WooCommerce").click()
+    user.find("Validar catálogo").click()
+    await user.should_see("Preparación de altas completada")
+    user.find("Continuar a selección de productos").click()
+    await user.should_see("Producto elegible")
+
+    user.find(kind=ui.checkbox, content="Producto elegible").click()
+    await user.should_see("1 seleccionados")
+
+    status_selector = user.find(kind=ui.select, content="Filtrar estado")
+    status_element = next(iter(status_selector.elements))
+    status_selector.click()
+    blocked_option = user.find("Bloqueados")
+    blocked_option.elements = {status_element}
+    blocked_option.click()
+
+    await user.should_see("Producto sin stock")
+    await user.should_not_see("Producto elegible")
+    await user.should_see("1 seleccionados")
+
+    status_selector.click()
+    ready_option = user.find("Elegibles")
+    ready_option.elements = {status_element}
+    ready_option.click()
+
+    await user.should_see("Producto elegible")
+    await user.should_not_see("Producto sin stock")
+    await user.should_see("1 seleccionados")
+
+    selected_checkbox = user.find(
+        kind=ui.checkbox,
+        content="Producto elegible",
+    )
+    assert next(iter(selected_checkbox.elements)).value is True
