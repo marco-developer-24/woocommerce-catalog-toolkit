@@ -862,7 +862,7 @@ def build_ui():
                     "Solo podés seleccionar productos técnicamente elegibles. "
                     "El destino WooCommerce se confirma por separado."
                 ).classes("text-sm text-slate-600")
-                with ui.grid(columns=3).classes("w-full gap-3"):
+                with ui.row().classes("w-full flex-wrap gap-3"):
                     summary_cards = (
                         ("selected", "Seleccionados"),
                         ("exportable", "Listos para exportar"),
@@ -872,7 +872,7 @@ def build_ui():
                         ("existing", "Ya existentes"),
                     )
                     for key, label in summary_cards:
-                        with ui.card().classes("p-3 gap-1"):
+                        with ui.card().classes("flex-grow min-w-36 p-3 gap-1"):
                             ui.label(label).classes("text-xs text-slate-500")
                             summary_labels[key] = ui.label("0").classes(
                                 "text-2xl font-semibold text-slate-900"
@@ -884,7 +884,7 @@ def build_ui():
                 ).classes("text-sm text-slate-600")
                 with ui.row().classes("w-full items-end gap-3 flex-wrap"):
                     category_filter = ui.input(
-                        label="Buscar productos o categorías",
+                        label="Buscar productos",
                         placeholder="Nombre del producto o SKU…",
                         value=state["selection_search"],
                     ).props("clearable").classes("flex-grow min-w-64")
@@ -892,15 +892,14 @@ def build_ui():
                         lambda event: state.__setitem__("selection_search", event.value or "")
                     )
                     supplier_category_filter = ui.select(
-                        options={"": "Todas las categorías", **{
-                            key: category for key, category in categories
-                        }},
-                        value=state["selection_category_filter"],
+                        options={key: category for key, category in categories},
+                        value=(
+                            state["selection_category_filter"]
+                            if state["selection_category_filter"] in dict(categories)
+                            else (categories[0][0] if categories else "")
+                        ),
                         label="Categoría del proveedor",
                     ).classes("w-full sm:w-64")
-                    supplier_category_filter.on_value_change(
-                        lambda event: state.__setitem__("selection_category_filter", event.value or "")
-                    )
                     selection_sort = ui.select(
                         options={
                             "price_asc": "Precio proveedor: menor a mayor",
@@ -940,7 +939,7 @@ def build_ui():
                 category_panels = {}
                 category_expansions = {}
                 category_count_labels = {}
-                with ui.element("div").classes("grid grid-cols-1 gap-3 w-full"):
+                with ui.element("div").classes("w-full"):
                     for key, category in categories:
                         category_products = products_by_category[key]
                         suggestion = suggestions.get(key, {"status": "unmatched", "destination": None, "match_type": None})
@@ -1025,19 +1024,25 @@ def build_ui():
 
                         category_panels[key] = category_card
                         category_expansions[key] = panel
+                        category_card.set_visibility(
+                            key == supplier_category_filter.value
+                        )
 
-                ui.button(
-                    "Ver productos y configurar destino",
-                    on_click=lambda: [
-                        expansion.set_value(True)
-                        for expansion in category_expansions.values()
-                    ],
-                    icon="tune",
-                ).props("outline color=secondary").classes("w-full sm:w-auto")
+                def on_supplier_category_change(event):
+                    selected_key = event.value or ""
+                    state["selection_category_filter"] = selected_key
+                    state["selection_page"] = 1
+                    for category_key, category_card in category_panels.items():
+                        category_card.set_visibility(category_key == selected_key)
+                    apply_selection_filters()
 
-                ui.label("Catálogo completo").classes("text-base font-semibold text-slate-900 mt-2")
+                supplier_category_filter.on_value_change(on_supplier_category_change)
+
+                ui.label("Productos de la categoría seleccionada").classes(
+                    "text-base font-semibold text-slate-900 mt-3"
+                )
                 ui.label(
-                    "Los destinos se configuran por categoría. La selección de productos se administra en esta lista global."
+                    "La selección se conserva al cambiar de categoría. El destino WooCommerce se configura dentro del panel de cada categoría."
                 ).classes("text-sm text-slate-600")
                 item_by_row = {item["row_number"]: item for item in result["selection"]["items"]}
                 product_by_row = {
@@ -1231,7 +1236,6 @@ def build_ui():
                     apply_selection_filters()
 
                 category_filter.on_value_change(lambda event: (state.__setitem__("selection_page", 1), apply_selection_filters()))
-                supplier_category_filter.on_value_change(lambda event: (state.__setitem__("selection_page", 1), apply_selection_filters()))
                 selection_status.on_value_change(lambda event: (state.__setitem__("selection_page", 1), apply_selection_filters()))
                 selection_sort.on_value_change(on_sort_change)
                 apply_selection_filters()
