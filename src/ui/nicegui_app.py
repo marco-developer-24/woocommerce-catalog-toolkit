@@ -818,6 +818,22 @@ def build_ui():
                         f'{len(products_by_category[category_key]):,} productos · '
                         f'{selected_count:,} seleccionados'
                     )
+                    category_status_counts = {
+                        status: sum(
+                            1 for product in products_by_category[category_key]
+                            if next(
+                                item for item in result["selection"]["items"]
+                                if item["row_number"] == product["row_number"]
+                            )["technical_status"] == status
+                        )
+                        for status in (READY, REVIEW, BLOCKED, EXCLUDED)
+                    }
+                    category_status_labels[category_key].set_text(
+                        f'{category_status_counts[READY]:,} elegibles · '
+                        f'{category_status_counts[REVIEW]:,} en revisión · '
+                        f'{category_status_counts[BLOCKED]:,} bloqueados · '
+                        f'{category_status_counts[EXCLUDED]:,} ya existentes'
+                    )
                 update_export_area(result)
 
             def update_export_area(result):
@@ -939,6 +955,11 @@ def build_ui():
                 category_panels = {}
                 category_expansions = {}
                 category_count_labels = {}
+                category_status_labels = {}
+                category_item_by_row = {
+                    item["row_number"]: item
+                    for item in result["selection"]["items"]
+                }
                 with ui.element("div").classes("w-full"):
                     for key, category in categories:
                         category_products = products_by_category[key]
@@ -957,6 +978,19 @@ def build_ui():
                             )
                             category_count_labels[key] = ui.label(
                                 f"{len(category_products):,} productos · {selected_in_category:,} seleccionados"
+                            ).classes("text-xs text-slate-500")
+                            category_status_counts = {
+                                status: sum(
+                                    1 for product in category_products
+                                    if category_item_by_row[product["row_number"]]["technical_status"] == status
+                                )
+                                for status in (READY, REVIEW, BLOCKED, EXCLUDED)
+                            }
+                            category_status_labels[key] = ui.label(
+                                f'{category_status_counts[READY]:,} elegibles · '
+                                f'{category_status_counts[REVIEW]:,} en revisión · '
+                                f'{category_status_counts[BLOCKED]:,} bloqueados · '
+                                f'{category_status_counts[EXCLUDED]:,} ya existentes'
                             ).classes("text-xs text-slate-500")
                             with ui.expansion("Configurar destino WooCommerce", icon="category", value=False).classes(
                                 "w-full border border-slate-200 rounded-lg"
