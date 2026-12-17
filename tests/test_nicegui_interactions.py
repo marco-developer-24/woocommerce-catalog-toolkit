@@ -131,7 +131,6 @@ async def test_changing_suggested_destination_clears_confirmation(user):
     user.find("Continuar a selección de productos").click()
     await user.should_see("Producto de prueba")
 
-    user.find("Ver productos y configurar destino").click()
     await user.should_see("Sugerencia: Accesorios")
 
     destination_confirmation = next(
@@ -215,7 +214,6 @@ async def test_selected_product_can_be_downloaded_as_woocommerce_csv(
     user.find("Continuar a selección de productos").click()
     await user.should_see("Producto seleccionado")
 
-    user.find("Ver productos y configurar destino").click()
     await user.should_see("Sugerencia: Accesorios")
     user.find("Confirmo el destino sugerido").click()
 
