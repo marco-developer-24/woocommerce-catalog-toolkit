@@ -390,9 +390,9 @@ async def test_product_selection_persists_when_status_filter_changes(user):
     status_selector = user.find(kind=ui.select, content="Filtrar estado")
     status_element = next(iter(status_selector.elements))
     status_selector.click()
-    blocked_option = user.find("Bloqueados")
-    blocked_option.elements = {status_element}
-    blocked_option.click()
+    review_option = user.find("En revisión")
+    review_option.elements = {status_element}
+    review_option.click()
 
     await user.should_see("Producto sin stock")
     await user.should_not_see("Producto elegible")
