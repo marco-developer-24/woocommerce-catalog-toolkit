@@ -240,3 +240,61 @@ async def test_selected_product_can_be_downloaded_as_woocommerce_csv(
     assert rows[0]["Published"] == "-1"
     assert rows[0]["Type"] == "simple"
     assert rows[0]["Categories"] == "Accesorios"
+
+
+@pytest.mark.asyncio
+async def test_product_selection_persists_when_changing_catalog_pages(user):
+    @ui.page("/")
+    def page():
+        build_ui()
+
+    await user.open("/")
+
+    rows = [
+        "SKU;Nombre;Categoría;Precio;Stock",
+        *[
+            f"TEST-{index:03d};Producto {index:03d};Accesorios;{1000 + index};10"
+            for index in range(1, 52)
+        ],
+    ]
+    csv_content = "\n".join(rows).encode("utf-8")
+    provider_upload = next(
+        element
+        for element in user.find(ui.upload).elements
+        if element.label == "Seleccionar CSV del proveedor"
+    )
+    provider_upload.handle_uploads([
+        UploadFile(filename="catalogo-grande.csv", file=BytesIO(csv_content))
+    ])
+
+    await user.should_see("Confirmar mapeo del proveedor")
+    user.find("Confirmar mapeo del proveedor").click()
+    await user.should_see("Configuración del proveedor confirmada")
+
+    user.find("Continuar sin exportación WooCommerce").click()
+    user.find("Validar catálogo").click()
+    await user.should_see("Preparación de altas completada")
+
+    user.find("Continuar a selección de productos").click()
+    await user.should_see("Producto 001")
+    await user.should_see("Página 1 de 2")
+
+    user.find(kind=ui.checkbox, content="Producto 001").click()
+    await user.should_see("1 seleccionados")
+
+    user.find("Siguiente").click()
+    await user.should_see("Página 2 de 2")
+    await user.should_see("Producto 051")
+
+    user.find(kind=ui.checkbox, content="Producto 051").click()
+    await user.should_see("2 seleccionados")
+
+    user.find("Anterior").click()
+    await user.should_see("Página 1 de 2")
+    await user.should_see("2 seleccionados")
+
+    first_product_checkbox = user.find(
+        kind=ui.checkbox,
+        content="Producto 001",
+    )
+    assert next(iter(first_product_checkbox.elements)).value is True
