@@ -298,3 +298,55 @@ async def test_product_selection_persists_when_changing_catalog_pages(user):
         content="Producto 001",
     )
     assert next(iter(first_product_checkbox.elements)).value is True
+
+
+@pytest.mark.asyncio
+async def test_product_selection_persists_when_sort_order_changes(user):
+    @ui.page("/")
+    def page():
+        build_ui()
+
+    await user.open("/")
+
+    csv_content = (
+        "SKU;Nombre;Categoría;Precio;Stock\n"
+        "TEST-001;Producto Alfa;Accesorios;1250;10\n"
+        "TEST-002;Producto Beta;Accesorios;2500;8\n"
+    ).encode("utf-8")
+    provider_upload = next(
+        element
+        for element in user.find(ui.upload).elements
+        if element.label == "Seleccionar CSV del proveedor"
+    )
+    provider_upload.handle_uploads([
+        UploadFile(filename="catalogo.csv", file=BytesIO(csv_content))
+    ])
+
+    await user.should_see("Confirmar mapeo del proveedor")
+    user.find("Confirmar mapeo del proveedor").click()
+    await user.should_see("Configuración del proveedor confirmada")
+
+    user.find("Continuar sin exportación WooCommerce").click()
+    user.find("Validar catálogo").click()
+    await user.should_see("Preparación de altas completada")
+    user.find("Continuar a selección de productos").click()
+    await user.should_see("Producto Alfa")
+
+    user.find(kind=ui.checkbox, content="Producto Alfa").click()
+    await user.should_see("1 seleccionados")
+
+    sort_selector = user.find(kind=ui.select, content="Ordenar por")
+    sort_element = next(iter(sort_selector.elements))
+    sort_selector.click()
+    descending_option = user.find("Nombre: Z → A")
+    descending_option.elements = {sort_element}
+    descending_option.click()
+
+    await user.should_see("Producto Beta")
+    await user.should_see("1 seleccionados")
+
+    selected_checkbox = user.find(
+        kind=ui.checkbox,
+        content="Producto Alfa",
+    )
+    assert next(iter(selected_checkbox.elements)).value is True
