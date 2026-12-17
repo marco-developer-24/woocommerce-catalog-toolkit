@@ -66,7 +66,7 @@ async def test_product_selection_checkbox_updates_real_selection_summary(user):
 
     await user.should_see("1 seleccionados")
 
-    search = user.find("Buscar productos o categorías")
+    search = user.find("Buscar productos")
     search.type("Producto hogar")
 
     await user.should_see("Producto hogar")
