@@ -1151,6 +1151,16 @@ def build_ui():
                     for index, slot in enumerate(catalog_row_slots):
                         if index >= len(page_items):
                             slot["row_number"] = None
+                            slot["syncing"] = True
+                            try:
+                                slot["checkbox"].set_text("")
+                                slot["checkbox"].set_value(False)
+                            finally:
+                                slot["syncing"] = False
+                            slot["status"].set_text("")
+                            slot["sku"].set_text("")
+                            slot["stock"].set_text("")
+                            slot["price"].set_text("")
                             slot["container"].set_visibility(False)
                             continue
 
