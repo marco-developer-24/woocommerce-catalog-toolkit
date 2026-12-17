@@ -62,7 +62,7 @@ async def test_product_selection_checkbox_updates_real_selection_summary(user):
     await user.should_see("Producto de prueba")
     await user.should_see("0 seleccionados")
 
-    user.find("Producto de prueba").click()
+    user.find(kind=ui.checkbox, content="Producto de prueba").click()
 
     await user.should_see("1 seleccionados")
 
@@ -73,7 +73,7 @@ async def test_product_selection_checkbox_updates_real_selection_summary(user):
     await user.should_not_see("Producto de prueba")
     await user.should_see("1 seleccionados")
 
-    user.find("Producto hogar").click()
+    user.find(kind=ui.checkbox, content="Producto hogar").click()
     await user.should_see("2 productos · 2 seleccionados")
     await user.should_see("2")
 
