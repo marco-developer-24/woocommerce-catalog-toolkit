@@ -159,7 +159,7 @@ def build_ui():
                         max_files=1,
                     ).props('accept=".csv" hide-upload-progress').classes("catalog-upload")
 
-                def clear_store(*, reset_upload=True):
+                def clear_store(*, reset_upload=True, preserve_category_mappings=False):
                     if reset_upload:
                         store_upload.reset()
                     state["store_inspection"] = None
@@ -167,8 +167,9 @@ def build_ui():
                     state["store_mode"] = "not_decided" if state["provider"] else "empty"
                     state["preparation"] = None
                     state["selection_result"] = None
-                    state["selection_category_mappings"] = {}
-                    state["selection_confirmations"] = {}
+                    if not preserve_category_mappings:
+                        state["selection_category_mappings"] = {}
+                        state["selection_confirmations"] = {}
                     store_selectors.clear()
                     preparation_results.clear()
                     category_selection_area.clear()
@@ -192,12 +193,15 @@ def build_ui():
                     store_mapping_area.clear()
                     comparison_summary_area.clear()
 
-                def clear_provider(*, reset_upload=True):
+                def clear_provider(*, reset_upload=True, preserve_category_mappings=False):
                     if reset_upload:
                         provider_upload.reset()
                     state["provider_inspection"] = None
                     state["provider"] = None
-                    clear_provider_selection_state(state)
+                    clear_provider_selection_state(
+                        state,
+                        preserve_category_mappings=preserve_category_mappings,
+                    )
                     provider_selectors.clear()
                     provider_details.clear()
                     provider_preview.clear()
@@ -205,7 +209,7 @@ def build_ui():
                     provider_confirmation.clear()
                     provider_status.set_text("Esperando un archivo CSV…")
                     provider_status.classes(replace="text-sm text-slate-600")
-                    clear_store()
+                    clear_store(preserve_category_mappings=preserve_category_mappings)
                     store_upload.disable()
                     continue_without_store_button.disable()
                     prepare_button.disable()
@@ -228,7 +232,7 @@ def build_ui():
                         return
 
                     state["provider"] = confirmed
-                    clear_store()
+                    clear_store(preserve_category_mappings=True)
                     store_upload.enable()
                     continue_without_store_button.enable()
                     prepare_button.disable()
@@ -286,7 +290,10 @@ def build_ui():
                         ).props("color=primary").classes("catalog-primary-action")
 
                 async def handle_provider_upload(event):
-                    clear_provider(reset_upload=False)
+                    clear_provider(
+                        reset_upload=False,
+                        preserve_category_mappings=True,
+                    )
                     try:
                         file_bytes = event.content.read()
                         provider_upload.reset()
