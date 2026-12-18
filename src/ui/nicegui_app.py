@@ -520,8 +520,6 @@ def build_ui():
                     state["store_mode"] = "reading"
                     state["preparation"] = None
                     state["selection_result"] = None
-                    state["selection_category_mappings"] = {}
-                    state["selection_confirmations"] = {}
                     prepare_button.disable()
                     continue_to_selection_button.disable()
                     continue_without_store_button.disable()
@@ -784,13 +782,21 @@ def build_ui():
                     current_store["mapping"]["sku"] if current_store else "SKU"
                 )
                 current_mapping = state["provider"]["mapping"]
+                available_destinations = (
+                    current_store["observed_categories"] if current_store else []
+                )
+                active_category_mappings = {
+                    category_key: destination
+                    for category_key, destination in state["selection_category_mappings"].items()
+                    if destination in available_destinations
+                }
                 return prepare_catalog(
                     state["provider"]["rows"],
                     catalog_rows,
                     selection_config={
                         "category_column": current_mapping["category"],
                         "stock_column": current_mapping.get("stock"),
-                        "category_mappings": state["selection_category_mappings"],
+                        "category_mappings": active_category_mappings,
                     },
                     supplier_columns={
                         "sku": current_mapping["sku"],
@@ -974,12 +980,37 @@ def build_ui():
                         suggestion = suggestions.get(key, {"status": "unmatched", "destination": None, "match_type": None})
                         suggested_destination = suggestion["destination"]
                         confirmed_value = state["selection_confirmations"].get(key)
-                        destination_value = state["selection_category_mappings"].get(key)
-                        if destination_value not in destinations:
-                            destination_value = suggested_destination
+                        saved_destination = state["selection_category_mappings"].get(key)
+                        destination_is_available = saved_destination in destinations
+                        destination_value = (
+                            saved_destination
+                            if destination_is_available
+                            else (suggested_destination if not saved_destination else None)
+                        )
 
                         with ui.card().classes("w-full min-w-0 p-3 gap-2") as category_card:
-                            ui.label(category).classes("font-semibold text-slate-900")
+                            with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
+                                ui.label(category).classes("font-semibold text-slate-900")
+                                if saved_destination and not destination_is_available:
+                                    ui.badge("Requiere revisión", color="warning")
+                                elif saved_destination and confirmed_value == saved_destination:
+                                    ui.badge("Destino confirmado", color="positive")
+                                elif saved_destination:
+                                    ui.badge("Destino asignado", color="info")
+                                elif suggestion["status"] == "suggested":
+                                    ui.badge("Sugerencia disponible", color="info")
+                                else:
+                                    ui.badge("Sin destino", color="grey")
+                            if saved_destination and not destination_is_available:
+                                ui.label(
+                                    f'Asignación anterior: "{saved_destination}". '
+                                    "No figura en la exportación WooCommerce actual. "
+                                    "La asignación se conserva, pero no se usará para exportar hasta revisarla."
+                                ).classes("text-sm text-amber-800")
+                            elif destination_is_available:
+                                ui.label(f"Destino WooCommerce: {saved_destination}").classes(
+                                    "text-sm text-slate-700"
+                                )
                             selected_in_category = sum(
                                 1 for product in category_products
                                 if state["selection_state"].get(product["row_number"]) == "SELECTED"
