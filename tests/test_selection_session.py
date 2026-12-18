@@ -21,6 +21,14 @@ class TestSelectionSessionTransitions(unittest.TestCase):
         self.assertEqual(self.state["selection_category_mappings"], {})
         self.assertEqual(self.state["selection_confirmations"], {})
 
+
+    def test_replacing_provider_clears_product_selection_but_preserves_category_destinations(self):
+        clear_provider_selection_state(self.state, preserve_category_mappings=True)
+
+        self.assertEqual(self.state["selection_state"], {})
+        self.assertEqual(self.state["selection_category_mappings"], {"ropa": "Ropa"})
+        self.assertEqual(self.state["selection_confirmations"], {"ropa": "Ropa"})
+
     def test_changing_destination_invalidates_confirmation_but_preserves_products(self):
         update_category_destination(
             self.state,
