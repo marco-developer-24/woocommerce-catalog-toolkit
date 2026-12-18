@@ -27,3 +27,13 @@ def update_category_destination(
         state["selection_category_mappings"][category_key] = destination
     else:
         state["selection_category_mappings"].pop(category_key, None)
+
+ 
+def available_category_mappings(mappings, available_destinations):
+    """Return only mappings whose destinations exist in the active store reference."""
+    available = set(available_destinations or [])
+    return {
+        category_key: destination
+        for category_key, destination in mappings.items()
+        if destination in available
+    }
