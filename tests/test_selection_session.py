@@ -1,6 +1,7 @@
 import unittest
 
 from src.ui.selection_session import (
+    available_category_mappings,
     clear_provider_selection_state,
     update_category_destination,
 )
@@ -28,6 +29,23 @@ class TestSelectionSessionTransitions(unittest.TestCase):
         self.assertEqual(self.state["selection_state"], {})
         self.assertEqual(self.state["selection_category_mappings"], {"ropa": "Ropa"})
         self.assertEqual(self.state["selection_confirmations"], {"ropa": "Ropa"})
+
+    def test_available_category_mappings_excludes_destinations_missing_from_current_reference(self):
+        mappings = {
+            "ropa": "Ropa",
+            "hogar": "Hogar",
+            "electronica": "Electrónica",
+        }
+
+        self.assertEqual(
+            available_category_mappings(mappings, ["Ropa", "Electrónica"]),
+            {"ropa": "Ropa", "electronica": "Electrónica"},
+        )
+
+    def test_available_category_mappings_keeps_history_when_reference_is_empty(self):
+        mappings = {"ropa": "Ropa"}
+
+        self.assertEqual(available_category_mappings(mappings, []), {})
 
     def test_changing_destination_invalidates_confirmation_but_preserves_products(self):
         update_category_destination(
