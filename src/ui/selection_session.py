@@ -1,11 +1,12 @@
 """State transitions for manual product-selection sessions."""
 
 
-def clear_provider_selection_state(state):
-    """Clear all selection data when the provider source is replaced or removed."""
+def clear_provider_selection_state(state, *, preserve_category_mappings=False):
+    """Clear product selections and optionally retain category destination choices."""
     state["selection_state"] = {}
-    state["selection_category_mappings"] = {}
-    state["selection_confirmations"] = {}
+    if not preserve_category_mappings:
+        state["selection_category_mappings"] = {}
+        state["selection_confirmations"] = {}
 
 
 def update_category_destination(
