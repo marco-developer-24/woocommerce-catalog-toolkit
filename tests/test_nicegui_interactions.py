@@ -420,9 +420,9 @@ async def test_product_selection_persists_when_changing_supplier_categories(user
     await user.open("/")
 
     provider_csv = (
-        "SKU;Nombre;Categoría;Precio;Stock\\n"
-        "ACC-001;Producto accesorios;Accesorios;1250;10\\n"
-        "HOG-001;Producto hogar;Hogar;2500;8\\n"
+        "SKU;Nombre;Categoría;Precio;Stock\n"
+        "ACC-001;Producto accesorios;Accesorios;1250;10\n"
+        "HOG-001;Producto hogar;Hogar;2500;8\n"
     ).encode("utf-8")
     provider_upload = next(
         element
