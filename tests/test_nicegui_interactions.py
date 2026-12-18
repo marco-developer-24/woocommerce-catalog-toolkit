@@ -410,3 +410,68 @@ async def test_product_selection_persists_when_status_filter_changes(user):
         content="Producto elegible",
     )
     assert next(iter(selected_checkbox.elements)).value is True
+
+@pytest.mark.asyncio
+async def test_product_selection_persists_when_changing_supplier_categories(user):
+    @ui.page("/")
+    def page():
+        build_ui()
+
+    await user.open("/")
+
+    provider_csv = (
+        "SKU;Nombre;Categoría;Precio;Stock\\n"
+        "ACC-001;Producto accesorios;Accesorios;1250;10\\n"
+        "HOG-001;Producto hogar;Hogar;2500;8\\n"
+    ).encode("utf-8")
+    provider_upload = next(
+        element
+        for element in user.find(ui.upload).elements
+        if element.label == "Seleccionar CSV del proveedor"
+    )
+    provider_upload.handle_uploads([
+        UploadFile(filename="catalogo-categorias.csv", file=BytesIO(provider_csv))
+    ])
+
+    await user.should_see("Confirmar mapeo del proveedor")
+    user.find("Confirmar mapeo del proveedor").click()
+    await user.should_see("Configuración del proveedor confirmada")
+
+    user.find("Continuar sin exportación WooCommerce").click()
+    user.find("Validar catálogo").click()
+    await user.should_see("Preparación de altas completada")
+    user.find("Continuar a selección de productos").click()
+    await user.should_see("Producto accesorios")
+
+    user.find(kind=ui.checkbox, content="Producto accesorios").click()
+    await user.should_see("1 seleccionados")
+
+    category_selector = user.find(
+        kind=ui.select,
+        content="Categoría del proveedor",
+    )
+    category_element = next(iter(category_selector.elements))
+    category_selector.click()
+    home_option = user.find("Hogar")
+    home_option.elements = {category_element}
+    home_option.click()
+
+    await user.should_see("Producto hogar")
+    await user.should_not_see("Producto accesorios")
+    await user.should_see("1 seleccionados")
+
+    category_selector.click()
+    accessories_option = user.find("Accesorios")
+    accessories_option.elements = {category_element}
+    accessories_option.click()
+
+    await user.should_see("Producto accesorios")
+    await user.should_not_see("Producto hogar")
+    await user.should_see("1 seleccionados")
+
+    selected_checkbox = user.find(
+        kind=ui.checkbox,
+        content="Producto accesorios",
+    )
+    assert next(iter(selected_checkbox.elements)).value is True
+
