@@ -827,14 +827,22 @@ def build_ui():
                     item["row_number"]: item
                     for item in result["selection"]["items"]
                 }
+                exportable_rows = {
+                    item["row_number"] for item in result["export_items"]
+                }
                 for category_key, count_label in category_count_labels.items():
                     selected_count = sum(
                         1 for product in products_by_category[category_key]
                         if state["selection_state"].get(product["row_number"]) == "SELECTED"
                     )
+                    exportable_count = sum(
+                        1 for product in products_by_category[category_key]
+                        if product["row_number"] in exportable_rows
+                    )
                     count_label.set_text(
                         f'{len(products_by_category[category_key]):,} productos · '
-                        f'{selected_count:,} seleccionados'
+                        f'{selected_count:,} seleccionados · '
+                        f'{exportable_count:,} exportables'
                     )
                     category_status_counts = {
                         status: sum(
