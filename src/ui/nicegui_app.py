@@ -55,6 +55,7 @@ def build_ui():
         "selection_sort": "price_asc",
         "selection_search": "",
         "selection_status_filter": "all",
+        "selection_choice_filter": "all",
         "selection_category_filter": "",
         "selection_page": 1,
     }
@@ -826,14 +827,22 @@ def build_ui():
                     item["row_number"]: item
                     for item in result["selection"]["items"]
                 }
+                exportable_rows = {
+                    item["row_number"] for item in result["export_items"]
+                }
                 for category_key, count_label in category_count_labels.items():
                     selected_count = sum(
                         1 for product in products_by_category[category_key]
                         if state["selection_state"].get(product["row_number"]) == "SELECTED"
                     )
+                    exportable_count = sum(
+                        1 for product in products_by_category[category_key]
+                        if product["row_number"] in exportable_rows
+                    )
                     count_label.set_text(
                         f'{len(products_by_category[category_key]):,} productos · '
-                        f'{selected_count:,} seleccionados'
+                        f'{selected_count:,} seleccionados · '
+                        f'{exportable_count:,} exportables'
                     )
                     category_status_counts = {
                         status: sum(
@@ -876,6 +885,23 @@ def build_ui():
                             "Todavía no hay productos listos para exportar. "
                             "Seleccioná productos elegibles y confirmá el destino de sus categorías."
                         ).classes("text-sm text-amber-800")
+
+                    pending_destination_count = result["summary"]["selected_without_destination"]
+                    if pending_destination_count:
+                        pending_categories = sorted({
+                            str(item["category"] or "").strip() or "Sin categoría"
+                            for item in result["selection"]["items"]
+                            if item["status"] == "SELECTED"
+                            and item["reason_code"] in {"MISSING_CATEGORY", "UNMAPPED_CATEGORY"}
+                        }, key=str.casefold)
+                        ui.label(
+                            f"{pending_destination_count:,} producto(s) seleccionado(s) "
+                            "todavía necesitan una categoría de destino confirmada."
+                        ).classes("text-sm text-amber-800")
+                        if pending_categories:
+                            ui.label(
+                                "Categorías pendientes: " + ", ".join(pending_categories)
+                            ).classes("text-sm text-slate-600")
 
             result = build_result()
             state["selection_result"] = result
@@ -957,6 +983,22 @@ def build_ui():
                     ).classes("w-full sm:w-52")
                     selection_status.on_value_change(
                         lambda event: state.__setitem__("selection_status_filter", event.value or "all")
+                    )
+                    selection_choice = ui.select(
+                        options={
+                            "all": "Todas las selecciones",
+                            "selected": "Seleccionados",
+                            "not_selected": "Sin seleccionar",
+                        },
+                        value=state["selection_choice_filter"],
+                        label="Filtrar selección",
+                    ).classes("w-full sm:w-52")
+                    selection_choice.on_value_change(
+                        lambda event: (
+                            state.__setitem__("selection_choice_filter", event.value or "all"),
+                            state.__setitem__("selection_page", 1),
+                            apply_selection_filters(),
+                        )
                     )
 
                 if not destinations:
@@ -1200,6 +1242,7 @@ def build_ui():
                             ui.notify(str(exc), type="warning")
                             return
                         refresh_result()
+                        apply_selection_filters()
 
                     # Keep value-change handling for real user interactions,
                     # while ignoring the programmatic synchronization in render_catalog_page.
@@ -1298,6 +1341,17 @@ def build_ui():
                         sku_column=mapping["sku"],
                         price_column=mapping["price"],
                     )
+                    choice_filter = state["selection_choice_filter"]
+                    if choice_filter == "selected":
+                        matching_items = [
+                            item for item in matching_items
+                            if state["selection_state"].get(item["row_number"]) == "SELECTED"
+                        ]
+                    elif choice_filter == "not_selected":
+                        matching_items = [
+                            item for item in matching_items
+                            if state["selection_state"].get(item["row_number"]) != "SELECTED"
+                        ]
                     catalog_result_count.set_text(
                         f"{len(matching_items):,} de {len(query_items):,} productos"
                     )
