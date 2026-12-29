@@ -55,6 +55,7 @@ def build_ui():
         "selection_sort": "price_asc",
         "selection_search": "",
         "selection_status_filter": "all",
+        "selection_choice_filter": "all",
         "selection_category_filter": "",
         "selection_page": 1,
     }
@@ -958,6 +959,22 @@ def build_ui():
                     selection_status.on_value_change(
                         lambda event: state.__setitem__("selection_status_filter", event.value or "all")
                     )
+                    selection_choice = ui.select(
+                        options={
+                            "all": "Todas las selecciones",
+                            "selected": "Seleccionados",
+                            "not_selected": "Sin seleccionar",
+                        },
+                        value=state["selection_choice_filter"],
+                        label="Filtrar selección",
+                    ).classes("w-full sm:w-52")
+                    selection_choice.on_value_change(
+                        lambda event: (
+                            state.__setitem__("selection_choice_filter", event.value or "all"),
+                            state.__setitem__("selection_page", 1),
+                            apply_selection_filters(),
+                        )
+                    )
 
                 if not destinations:
                     ui.label(
@@ -1200,6 +1217,7 @@ def build_ui():
                             ui.notify(str(exc), type="warning")
                             return
                         refresh_result()
+                        apply_selection_filters()
 
                     # Keep value-change handling for real user interactions,
                     # while ignoring the programmatic synchronization in render_catalog_page.
@@ -1298,6 +1316,17 @@ def build_ui():
                         sku_column=mapping["sku"],
                         price_column=mapping["price"],
                     )
+                    choice_filter = state["selection_choice_filter"]
+                    if choice_filter == "selected":
+                        matching_items = [
+                            item for item in matching_items
+                            if state["selection_state"].get(item["row_number"]) == "SELECTED"
+                        ]
+                    elif choice_filter == "not_selected":
+                        matching_items = [
+                            item for item in matching_items
+                            if state["selection_state"].get(item["row_number"]) != "SELECTED"
+                        ]
                     catalog_result_count.set_text(
                         f"{len(matching_items):,} de {len(query_items):,} productos"
                     )
